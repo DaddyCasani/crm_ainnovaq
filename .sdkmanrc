@@ -1,0 +1,4 @@
+# Habilita el cambio automático de versión de Java/Maven al entrar a esta carpeta
+# (requiere sdkman_auto_env=true en ~/.sdkman/etc/config, o correr `sdk env` manualmente)
+java=21.0.12-tem
+maven=3.9.16
