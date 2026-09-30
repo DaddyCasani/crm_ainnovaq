@@ -15,6 +15,7 @@ import org.hibernate.type.SqlTypes;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Ficha de cliente del CRM. Representa la fila de la tabla "clientes"
@@ -36,17 +37,14 @@ public class Cliente {
     @Column(name = "numero_documento", nullable = false, unique = true, length = 20)
     private String numeroDocumento;
 
-    @Column(name = "nombres", length = 200)
-    private String nombres;
-
-    @Column(name = "razon_social", length = 200)
-    private String razonSocial;
+    @Column(name = "nombre_o_razon_social", nullable = false, length = 150)
+    private String nombreORazonSocial;
 
     @Column(name = "telefono", length = 20)
     private String telefono;
 
-    @Column(name = "email", length = 150)
-    private String email;
+    @Column(name = "email_principal", length = 150)
+    private String emailPrincipal;
 
     @Column(name = "direccion", length = 300)
     private String direccion;
@@ -58,13 +56,16 @@ public class Cliente {
     @Column(name = "canal_origen", nullable = false, length = 20)
     private CanalOrigen canalOrigen;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "estado", nullable = false, length = 10)
-    private EstadoCliente estado;
+    @Column(name = "activo", nullable = false)
+    private boolean activo = true;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "notas_comerciales", columnDefinition = "jsonb")
     private List<NotaComercial> notasComerciales;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "datos_contacto", columnDefinition = "jsonb")
+    private Map<String, Object> datosContacto;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -79,11 +80,13 @@ public class Cliente {
     }
 
     /** Constructor para crear un cliente nuevo con los campos obligatorios. */
-    public Cliente(TipoDocumento tipoDocumento, String numeroDocumento, CanalOrigen canalOrigen) {
+    public Cliente(TipoDocumento tipoDocumento, String numeroDocumento, String nombreORazonSocial,
+                    CanalOrigen canalOrigen) {
         this.tipoDocumento = tipoDocumento;
         this.numeroDocumento = numeroDocumento;
+        this.nombreORazonSocial = nombreORazonSocial;
         this.canalOrigen = canalOrigen;
-        this.estado = EstadoCliente.ACTIVO;
+        this.activo = true;
     }
 
     public Long getId() {
@@ -106,20 +109,12 @@ public class Cliente {
         this.numeroDocumento = numeroDocumento;
     }
 
-    public String getNombres() {
-        return nombres;
+    public String getNombreORazonSocial() {
+        return nombreORazonSocial;
     }
 
-    public void setNombres(String nombres) {
-        this.nombres = nombres;
-    }
-
-    public String getRazonSocial() {
-        return razonSocial;
-    }
-
-    public void setRazonSocial(String razonSocial) {
-        this.razonSocial = razonSocial;
+    public void setNombreORazonSocial(String nombreORazonSocial) {
+        this.nombreORazonSocial = nombreORazonSocial;
     }
 
     public String getTelefono() {
@@ -130,12 +125,12 @@ public class Cliente {
         this.telefono = telefono;
     }
 
-    public String getEmail() {
-        return email;
+    public String getEmailPrincipal() {
+        return emailPrincipal;
     }
 
-    public void setEmail(String email) {
-        this.email = email;
+    public void setEmailPrincipal(String emailPrincipal) {
+        this.emailPrincipal = emailPrincipal;
     }
 
     public String getDireccion() {
@@ -162,12 +157,12 @@ public class Cliente {
         this.canalOrigen = canalOrigen;
     }
 
-    public EstadoCliente getEstado() {
-        return estado;
+    public boolean isActivo() {
+        return activo;
     }
 
-    public void setEstado(EstadoCliente estado) {
-        this.estado = estado;
+    public void setActivo(boolean activo) {
+        this.activo = activo;
     }
 
     public List<NotaComercial> getNotasComerciales() {
@@ -176,6 +171,14 @@ public class Cliente {
 
     public void setNotasComerciales(List<NotaComercial> notasComerciales) {
         this.notasComerciales = notasComerciales;
+    }
+
+    public Map<String, Object> getDatosContacto() {
+        return datosContacto;
+    }
+
+    public void setDatosContacto(Map<String, Object> datosContacto) {
+        this.datosContacto = datosContacto;
     }
 
     public OffsetDateTime getCreatedAt() {
