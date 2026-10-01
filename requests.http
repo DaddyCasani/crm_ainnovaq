@@ -82,6 +82,18 @@ Content-Type: application/json
   "phone": "999111222"
 }
 
+### 8. PATCH con legalName en blanco -> esperado: 400 Bad Request
+### Despues de este caso, haz el GET de abajo y confirma que legalName NO cambio
+PATCH {{baseUrl}}/customers/1
+Content-Type: application/json
+
+{
+  "legalName": " "
+}
+
+### 8b. Confirmar que el legalName no se modifico tras el 400 de arriba
+GET {{baseUrl}}/customers/1
+
 ### 9. Desactivar un cliente activo -> esperado: 200 OK, active:false
 PATCH {{baseUrl}}/customers/1/status
 Content-Type: application/json

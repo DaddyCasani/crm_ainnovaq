@@ -92,7 +92,11 @@ public class CustomerService {
         }
 
         if (request.legalName() != null) {
-            customer.setLegalName(request.legalName());
+            String trimmedLegalName = request.legalName().trim();
+            if (trimmedLegalName.isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "legalName no puede quedar vacío");
+            }
+            customer.setLegalName(trimmedLegalName);
         }
         if (request.phone() != null) {
             customer.setPhone(request.phone());
