@@ -9,4 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface CustomerRepository extends JpaRepository<Customer, Long> {
 
     boolean existsByDocumentNumber(String documentNumber);
+
+    /** Used on update: true if ANOTHER customer (different id) already has this documentNumber. */
+    boolean existsByDocumentNumberAndIdNot(String documentNumber, Long id);
 }

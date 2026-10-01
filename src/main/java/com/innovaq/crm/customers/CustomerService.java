@@ -2,6 +2,8 @@ package com.innovaq.crm.customers;
 
 import com.innovaq.crm.customers.dto.CreateCustomerRequest;
 import com.innovaq.crm.customers.dto.CustomerResponse;
+import com.innovaq.crm.customers.dto.DocumentNumberFormat;
+import com.innovaq.crm.customers.dto.UpdateCustomerRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,5 +59,59 @@ public class CustomerService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "No customer found with id " + id));
         return CustomerResponse.from(customer);
+    }
+
+    @Transactional
+    public CustomerResponse update(Long id, UpdateCustomerRequest request) {
+        Customer customer = customerRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "No customer found with id " + id));
+
+        // documentType puede cambiar en el mismo request; si no viene, usamos
+        // el que el cliente ya tiene guardado para validar el formato del número.
+        if (request.documentType() != null) {
+            customer.setDocumentType(request.documentType());
+        }
+
+        if (request.documentNumber() != null) {
+            DocumentType effectiveType = customer.getDocumentType();
+            if (!DocumentNumberFormat.matches(effectiveType, request.documentNumber())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "'" + request.documentNumber() + "' is not a valid number for document type "
+                                + effectiveType);
+            }
+            if (customerRepository.existsByDocumentNumberAndIdNot(request.documentNumber(), id)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "A customer with documentNumber '" + request.documentNumber() + "' already exists");
+            }
+            customer.setDocumentNumber(request.documentNumber());
+        }
+
+        if (request.legalName() != null) {
+            customer.setLegalName(request.legalName());
+        }
+        if (request.phone() != null) {
+            customer.setPhone(request.phone());
+        }
+        if (request.primaryEmail() != null) {
+            customer.setPrimaryEmail(request.primaryEmail());
+        }
+        if (request.address() != null) {
+            customer.setAddress(request.address());
+        }
+        if (request.district() != null) {
+            customer.setDistrict(request.district());
+        }
+        if (request.originChannel() != null) {
+            customer.setOriginChannel(request.originChannel());
+        }
+        if (request.contactData() != null) {
+            customer.setContactData(request.contactData());
+        }
+
+        // saveAndFlush (no save): forzamos que el UPDATE corra ya, para que
+        // Hibernate asigne el nuevo valor de updatedAt antes de leerlo abajo.
+        Customer saved = customerRepository.saveAndFlush(customer);
+        return CustomerResponse.from(saved);
     }
 }

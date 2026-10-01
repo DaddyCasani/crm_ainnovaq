@@ -56,3 +56,28 @@ Content-Type: application/json
   "legalName": "Otro Nombre Cualquiera",
   "originChannel": "WEB"
 }
+
+### 5. PATCH con un solo campo -> esperado: 200 OK, el resto de los campos NO se borra
+PATCH {{baseUrl}}/customers/1
+Content-Type: application/json
+
+{
+  "phone": "999111222"
+}
+
+### 6. PATCH cambiando documentNumber a uno que ya existe en OTRO cliente -> esperado: 409 Conflict
+### (usa un documentNumber que sepas que ya existe en otro id)
+PATCH {{baseUrl}}/customers/1
+Content-Type: application/json
+
+{
+  "documentNumber": "87654321"
+}
+
+### 7. PATCH a un id inexistente -> esperado: 404 Not Found, sin stack trace
+PATCH {{baseUrl}}/customers/9999
+Content-Type: application/json
+
+{
+  "phone": "999111222"
+}
