@@ -1,0 +1,52 @@
+### CRM INNOVAQ - Peticiones de prueba para el módulo Customers
+### Cómo usar este archivo:
+### 1. Instala la extensión "REST Client" (autor: Huachao Mao) desde el marketplace de Cursor.
+### 2. Con la app corriendo (./scripts/dev-run.sh), verás un enlace "Send Request" justo
+###    arriba de cada bloque. Haz clic y la respuesta aparece en un panel al lado.
+### 3. Cada bloque está separado por "###". No necesitas configurar nada más (ni "environments").
+
+@baseUrl = http://localhost:8080
+
+### 1. Crear un cliente (caso exitoso) -> esperado: 201 Created
+POST {{baseUrl}}/customers
+Content-Type: application/json
+
+{
+  "documentType": "DNI",
+  "documentNumber": "87654321",
+  "legalName": "Maria Fernanda Lopez",
+  "phone": "+51987654321",
+  "primaryEmail": "maria.lopez@example.com",
+  "address": "Av. Siempre Viva 123",
+  "district": "Miraflores",
+  "originChannel": "WHATSAPP",
+  "contactData": {
+    "referredBy": "Instagram ad"
+  }
+}
+
+### 2. Listar todos los clientes -> esperado: 200 OK con un array
+GET {{baseUrl}}/customers
+
+### 3. Caso de error: documento inválido para DNI -> esperado: 400 Bad Request
+POST {{baseUrl}}/customers
+Content-Type: application/json
+
+{
+  "documentType": "DNI",
+  "documentNumber": "123",
+  "legalName": "Test Invalido",
+  "originChannel": "WEB"
+}
+
+### 4. Caso de error: documento duplicado -> esperado: 409 Conflict
+### (corre primero el bloque 1, luego repite este con el mismo documentNumber)
+POST {{baseUrl}}/customers
+Content-Type: application/json
+
+{
+  "documentType": "DNI",
+  "documentNumber": "87654321",
+  "legalName": "Otro Nombre Cualquiera",
+  "originChannel": "WEB"
+}

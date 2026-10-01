@@ -1,0 +1,12 @@
+package com.innovaq.crm.customers;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+/**
+ * Data access for Customer. Spring Data JPA generates the implementation
+ * at startup; we only declare what we need.
+ */
+public interface CustomerRepository extends JpaRepository<Customer, Long> {
+
+    boolean existsByDocumentNumber(String documentNumber);
+}
