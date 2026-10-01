@@ -18,11 +18,7 @@ public class DocumentNumberValidator implements ConstraintValidator<ValidDocumen
         }
 
         String number = request.documentNumber();
-        boolean valid = switch (request.documentType()) {
-            case DNI -> number.matches("\\d{8}");
-            case RUC -> number.matches("\\d{11}");
-            case CE -> number.matches("[A-Za-z0-9]{9,12}");
-        };
+        boolean valid = DocumentNumberFormat.matches(request.documentType(), number);
 
         if (!valid) {
             context.disableDefaultConstraintViolation();
