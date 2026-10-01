@@ -47,9 +47,12 @@ public class CustomerService {
     }
 
     @Transactional(readOnly = true)
-    public List<CustomerResponse> findAll() {
-        return customerRepository.findAll()
-                .stream()
+    public List<CustomerResponse> findAll(Boolean active) {
+        List<Customer> customers = (active == null)
+                ? customerRepository.findAll()
+                : customerRepository.findByActive(active);
+
+        return customers.stream()
                 .map(CustomerResponse::from)
                 .toList();
     }

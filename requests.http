@@ -112,3 +112,12 @@ Content-Type: application/json
 
 {
 }
+
+### 13. Listar TODOS los clientes (activos e inactivos) -> esperado: 200 OK, sin filtrar
+GET {{baseUrl}}/customers
+
+### 14. Listar solo clientes ACTIVOS -> esperado: 200 OK, solo active:true
+GET {{baseUrl}}/customers?active=true
+
+### 15. Listar solo clientes INACTIVOS -> esperado: 200 OK, solo active:false
+GET {{baseUrl}}/customers?active=false

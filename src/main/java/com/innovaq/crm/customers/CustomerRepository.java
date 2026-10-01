@@ -2,6 +2,8 @@ package com.innovaq.crm.customers;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.List;
+
 /**
  * Data access for Customer. Spring Data JPA generates the implementation
  * at startup; we only declare what we need.
@@ -12,4 +14,6 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
 
     /** Used on update: true if ANOTHER customer (different id) already has this documentNumber. */
     boolean existsByDocumentNumberAndIdNot(String documentNumber, Long id);
+
+    List<Customer> findByActive(boolean active);
 }
