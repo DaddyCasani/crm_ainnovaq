@@ -1,5 +1,6 @@
 package com.innovaq.crm.customers;
 
+import com.innovaq.crm.customers.dto.ChangeStatusRequest;
 import com.innovaq.crm.customers.dto.CreateCustomerRequest;
 import com.innovaq.crm.customers.dto.CustomerResponse;
 import com.innovaq.crm.customers.dto.UpdateCustomerRequest;
@@ -45,5 +46,10 @@ public class CustomerController {
     @PatchMapping("/{id}")
     public CustomerResponse update(@PathVariable Long id, @Valid @RequestBody UpdateCustomerRequest request) {
         return customerService.update(id, request);
+    }
+
+    @PatchMapping("/{id}/status")
+    public CustomerResponse changeStatus(@PathVariable Long id, @Valid @RequestBody ChangeStatusRequest request) {
+        return customerService.changeStatus(id, request);
     }
 }

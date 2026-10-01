@@ -1,5 +1,6 @@
 package com.innovaq.crm.customers;
 
+import com.innovaq.crm.customers.dto.ChangeStatusRequest;
 import com.innovaq.crm.customers.dto.CreateCustomerRequest;
 import com.innovaq.crm.customers.dto.CustomerResponse;
 import com.innovaq.crm.customers.dto.DocumentNumberFormat;
@@ -111,6 +112,23 @@ public class CustomerService {
 
         // saveAndFlush (no save): forzamos que el UPDATE corra ya, para que
         // Hibernate asigne el nuevo valor de updatedAt antes de leerlo abajo.
+        Customer saved = customerRepository.saveAndFlush(customer);
+        return CustomerResponse.from(saved);
+    }
+
+    @Transactional
+    public CustomerResponse changeStatus(Long id, ChangeStatusRequest request) {
+        Customer customer = customerRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "No customer found with id " + id));
+
+        // Idempotente a propósito: si ya está en el estado pedido, no hay
+        // nada que escribir. Devolvemos el estado actual tal cual, sin UPDATE.
+        if (customer.isActive() == request.active()) {
+            return CustomerResponse.from(customer);
+        }
+
+        customer.setActive(request.active());
         Customer saved = customerRepository.saveAndFlush(customer);
         return CustomerResponse.from(saved);
     }

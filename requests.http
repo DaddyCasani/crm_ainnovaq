@@ -81,3 +81,34 @@ Content-Type: application/json
 {
   "phone": "999111222"
 }
+
+### 9. Desactivar un cliente activo -> esperado: 200 OK, active:false
+PATCH {{baseUrl}}/customers/1/status
+Content-Type: application/json
+
+{
+  "active": false
+}
+
+### 10. Intentar desactivar uno que YA esta inactivo (corre el 9 primero) -> esperado: 200 OK (no-op, sin error)
+PATCH {{baseUrl}}/customers/1/status
+Content-Type: application/json
+
+{
+  "active": false
+}
+
+### 11. Reactivarlo -> esperado: 200 OK, active:true
+PATCH {{baseUrl}}/customers/1/status
+Content-Type: application/json
+
+{
+  "active": true
+}
+
+### 12. ChangeStatusRequest sin el campo "active" -> esperado: 400 Bad Request ("active is required")
+PATCH {{baseUrl}}/customers/1/status
+Content-Type: application/json
+
+{
+}
