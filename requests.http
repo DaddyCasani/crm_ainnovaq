@@ -178,3 +178,62 @@ Content-Type: application/json
 {
   "active": true
 }
+
+
+### =========================================================
+### 6. /customers/{customerId}/contact-history - historial de contacto
+### =========================================================
+
+### 6.1 POST - caso exitoso: registrar interaccion para un cliente real (id=2) -> 201 Created
+POST {{baseUrl}}/customers/2/contact-history
+Content-Type: application/json
+
+{
+  "channel": "PHONE_CALL",
+  "summary": "Llamada de seguimiento de cotizacion",
+  "detail": "Cliente pidio ajustar cantidades, se le enviara nueva propuesta"
+}
+
+### 6.2 POST - segunda interaccion para el mismo cliente (queda mas reciente que 6.1)
+POST {{baseUrl}}/customers/2/contact-history
+Content-Type: application/json
+
+{
+  "channel": "IN_PERSON",
+  "summary": "Visita a oficina del cliente",
+  "detail": "Se firmo acuerdo preliminar"
+}
+
+### 6.3 POST - Error: cliente inexistente -> 404 Not Found (no un error de FK roto)
+POST {{baseUrl}}/customers/9999/contact-history
+Content-Type: application/json
+
+{
+  "channel": "WHATSAPP",
+  "summary": "Mensaje de prueba"
+}
+
+### 6.4 POST - Error: summary en blanco -> 400 Bad Request
+POST {{baseUrl}}/customers/2/contact-history
+Content-Type: application/json
+
+{
+  "channel": "WEB",
+  "summary": ""
+}
+
+### 6.5 POST - Error: channel invalido (no es uno de los 4 valores del enum) -> 400 Bad Request
+POST {{baseUrl}}/customers/2/contact-history
+Content-Type: application/json
+
+{
+  "channel": "EMAIL",
+  "summary": "test"
+}
+
+### 6.6 GET - caso exitoso: listar historial del cliente 2 (corre 6.1 y 6.2 primero)
+### Debe venir 6.2 (IN_PERSON, "Visita a oficina...") primero, luego 6.1 (PHONE_CALL) -> orden descendente por contactDate
+GET {{baseUrl}}/customers/2/contact-history
+
+### 6.7 GET - Error: cliente inexistente -> 404 Not Found (no una lista vacia ambigua)
+GET {{baseUrl}}/customers/9999/contact-history
