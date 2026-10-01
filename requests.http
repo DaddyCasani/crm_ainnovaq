@@ -4,10 +4,17 @@
 ### 2. Con la app corriendo (./scripts/dev-run.sh), verás un enlace "Send Request" justo
 ###    arriba de cada bloque. Haz clic y la respuesta aparece en un panel al lado.
 ### 3. Cada bloque está separado por "###". No necesitas configurar nada más (ni "environments").
+### 4. Algunos casos dependen del orden (ej. "duplicado" necesita que el "crear" haya corrido antes).
+###    Están ordenados a propósito para poder correr el archivo de arriba a abajo.
 
 @baseUrl = http://localhost:8080
 
-### 1. Crear un cliente (caso exitoso) -> esperado: 201 Created
+
+### =========================================================
+### 1. POST /customers - crear un cliente
+### =========================================================
+
+### 1.1 Caso exitoso -> 201 Created
 POST {{baseUrl}}/customers
 Content-Type: application/json
 
@@ -25,16 +32,7 @@ Content-Type: application/json
   }
 }
 
-### 2. Listar todos los clientes -> esperado: 200 OK con un array
-GET {{baseUrl}}/customers
-
-### 2b. Obtener un cliente puntual por id (existente) -> esperado: 200 OK
-GET {{baseUrl}}/customers/1
-
-### 2c. Obtener un cliente por id inexistente -> esperado: 404 Not Found, sin stack trace
-GET {{baseUrl}}/customers/9999
-
-### 3. Caso de error: documento inválido para DNI -> esperado: 400 Bad Request
+### 1.2 Error: documentNumber con formato invalido para el documentType -> 400 Bad Request
 POST {{baseUrl}}/customers
 Content-Type: application/json
 
@@ -45,8 +43,7 @@ Content-Type: application/json
   "originChannel": "WEB"
 }
 
-### 4. Caso de error: documento duplicado -> esperado: 409 Conflict
-### (corre primero el bloque 1, luego repite este con el mismo documentNumber)
+### 1.3 Error: documentNumber duplicado (requiere que 1.1 ya haya corrido) -> 409 Conflict
 POST {{baseUrl}}/customers
 Content-Type: application/json
 
@@ -57,7 +54,40 @@ Content-Type: application/json
   "originChannel": "WEB"
 }
 
-### 5. PATCH con un solo campo -> esperado: 200 OK, el resto de los campos NO se borra
+
+### =========================================================
+### 2. GET /customers - listar, con filtro opcional ?active=
+### =========================================================
+
+### 2.1 Caso exitoso: listar todos (activos e inactivos) -> 200 OK
+GET {{baseUrl}}/customers
+
+### 2.2 Filtrar solo activos -> 200 OK
+GET {{baseUrl}}/customers?active=true
+
+### 2.3 Filtrar solo inactivos -> 200 OK
+GET {{baseUrl}}/customers?active=false
+
+### 2.4 Error: valor de active que no es booleano -> 400 Bad Request
+GET {{baseUrl}}/customers?active=noesunbooleano
+
+
+### =========================================================
+### 3. GET /customers/{id} - obtener un cliente puntual
+### =========================================================
+
+### 3.1 Caso exitoso: id existente -> 200 OK
+GET {{baseUrl}}/customers/1
+
+### 3.2 Error: id inexistente -> 404 Not Found, sin stack trace
+GET {{baseUrl}}/customers/9999
+
+
+### =========================================================
+### 4. PATCH /customers/{id} - edicion parcial
+### =========================================================
+
+### 4.1 Caso exitoso: un solo campo -> 200 OK, el resto NO se borra
 PATCH {{baseUrl}}/customers/1
 Content-Type: application/json
 
@@ -65,8 +95,7 @@ Content-Type: application/json
   "phone": "999111222"
 }
 
-### 6. PATCH cambiando documentNumber a uno que ya existe en OTRO cliente -> esperado: 409 Conflict
-### (usa un documentNumber que sepas que ya existe en otro id)
+### 4.2 Error: documentNumber duplicado de OTRO cliente -> 409 Conflict
 PATCH {{baseUrl}}/customers/1
 Content-Type: application/json
 
@@ -74,7 +103,7 @@ Content-Type: application/json
   "documentNumber": "87654321"
 }
 
-### 7. PATCH a un id inexistente -> esperado: 404 Not Found, sin stack trace
+### 4.3 Error: id inexistente -> 404 Not Found, sin stack trace
 PATCH {{baseUrl}}/customers/9999
 Content-Type: application/json
 
@@ -82,8 +111,8 @@ Content-Type: application/json
   "phone": "999111222"
 }
 
-### 8. PATCH con legalName en blanco -> esperado: 400 Bad Request
-### Despues de este caso, haz el GET de abajo y confirma que legalName NO cambio
+### 4.4 Error: legalName en blanco -> 400 Bad Request
+### Corre el GET de abajo despues y confirma que legalName NO cambio
 PATCH {{baseUrl}}/customers/1
 Content-Type: application/json
 
@@ -91,10 +120,27 @@ Content-Type: application/json
   "legalName": " "
 }
 
-### 8b. Confirmar que el legalName no se modifico tras el 400 de arriba
+### 4.4b Confirmacion: legalName no se modifico tras el 400 de arriba
 GET {{baseUrl}}/customers/1
 
-### 9. Desactivar un cliente activo -> esperado: 200 OK, active:false
+### 4.5 Error: primaryEmail vacio ("") -> 400 Bad Request
+### Corre el GET de abajo despues y confirma que primaryEmail NO cambio
+PATCH {{baseUrl}}/customers/1
+Content-Type: application/json
+
+{
+  "primaryEmail": ""
+}
+
+### 4.5b Confirmacion: primaryEmail no se modifico tras el 400 de arriba
+GET {{baseUrl}}/customers/1
+
+
+### =========================================================
+### 5. PATCH /customers/{id}/status - activar/desactivar
+### =========================================================
+
+### 5.1 Caso exitoso: desactivar un cliente activo -> 200 OK, active:false
 PATCH {{baseUrl}}/customers/1/status
 Content-Type: application/json
 
@@ -102,7 +148,7 @@ Content-Type: application/json
   "active": false
 }
 
-### 10. Intentar desactivar uno que YA esta inactivo (corre el 9 primero) -> esperado: 200 OK (no-op, sin error)
+### 5.2 No-op: desactivar uno que YA esta inactivo (corre 5.1 primero) -> 200 OK, sin error
 PATCH {{baseUrl}}/customers/1/status
 Content-Type: application/json
 
@@ -110,7 +156,7 @@ Content-Type: application/json
   "active": false
 }
 
-### 11. Reactivarlo -> esperado: 200 OK, active:true
+### 5.3 Reactivarlo, para dejar todo como estaba -> 200 OK, active:true
 PATCH {{baseUrl}}/customers/1/status
 Content-Type: application/json
 
@@ -118,18 +164,17 @@ Content-Type: application/json
   "active": true
 }
 
-### 12. ChangeStatusRequest sin el campo "active" -> esperado: 400 Bad Request ("active is required")
+### 5.4 Error: falta el campo "active" -> 400 Bad Request ("active is required")
 PATCH {{baseUrl}}/customers/1/status
 Content-Type: application/json
 
 {
 }
 
-### 13. Listar TODOS los clientes (activos e inactivos) -> esperado: 200 OK, sin filtrar
-GET {{baseUrl}}/customers
+### 5.5 Error: id inexistente -> 404 Not Found, sin stack trace
+PATCH {{baseUrl}}/customers/9999/status
+Content-Type: application/json
 
-### 14. Listar solo clientes ACTIVOS -> esperado: 200 OK, solo active:true
-GET {{baseUrl}}/customers?active=true
-
-### 15. Listar solo clientes INACTIVOS -> esperado: 200 OK, solo active:false
-GET {{baseUrl}}/customers?active=false
+{
+  "active": true
+}

@@ -102,6 +102,10 @@ public class CustomerService {
             customer.setPhone(request.phone());
         }
         if (request.primaryEmail() != null) {
+            if (request.primaryEmail().isBlank()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "primaryEmail no puede ser un string vacío (usa null, o no envíes el campo, para no tocarlo)");
+            }
             customer.setPrimaryEmail(request.primaryEmail());
         }
         if (request.address() != null) {
