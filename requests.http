@@ -28,6 +28,12 @@ Content-Type: application/json
 ### 2. Listar todos los clientes -> esperado: 200 OK con un array
 GET {{baseUrl}}/customers
 
+### 2b. Obtener un cliente puntual por id (existente) -> esperado: 200 OK
+GET {{baseUrl}}/customers/1
+
+### 2c. Obtener un cliente por id inexistente -> esperado: 404 Not Found, sin stack trace
+GET {{baseUrl}}/customers/9999
+
 ### 3. Caso de error: documento inválido para DNI -> esperado: 400 Bad Request
 POST {{baseUrl}}/customers
 Content-Type: application/json

@@ -50,4 +50,12 @@ public class CustomerService {
                 .map(CustomerResponse::from)
                 .toList();
     }
+
+    @Transactional(readOnly = true)
+    public CustomerResponse findById(Long id) {
+        Customer customer = customerRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "No customer found with id " + id));
+        return CustomerResponse.from(customer);
+    }
 }
