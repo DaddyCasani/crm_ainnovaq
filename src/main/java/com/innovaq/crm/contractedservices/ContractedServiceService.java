@@ -3,9 +3,13 @@ package com.innovaq.crm.contractedservices;
 import com.innovaq.crm.contractedservices.dto.ContractedServiceResponse;
 import com.innovaq.crm.contractedservices.dto.CreateContractedServiceRequest;
 import com.innovaq.crm.customers.CustomerService;
+import com.innovaq.crm.holidays.BusinessDayCalculator;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
 import java.time.Year;
 import java.util.List;
 
@@ -14,11 +18,14 @@ public class ContractedServiceService {
 
     private final ContractedServiceRepository contractedServiceRepository;
     private final CustomerService customerService;
+    private final BusinessDayCalculator businessDayCalculator;
 
     public ContractedServiceService(ContractedServiceRepository contractedServiceRepository,
-                                     CustomerService customerService) {
+                                     CustomerService customerService,
+                                     BusinessDayCalculator businessDayCalculator) {
         this.contractedServiceRepository = contractedServiceRepository;
         this.customerService = customerService;
+        this.businessDayCalculator = businessDayCalculator;
     }
 
     @Transactional
@@ -26,15 +33,26 @@ public class ContractedServiceService {
         customerService.findById(request.customerId()); // reuse existing 404 behavior
 
         String code = generateNextCode();
+        LocalDate promisedDate = businessDayCalculator.calculateDueDate(
+                LocalDate.now(), request.businessDaysToComplete());
+
         ContractedService contractedService = new ContractedService(
                 request.customerId(),
                 code,
                 request.serviceName(),
-                request.promisedDate()
+                promisedDate
         );
 
         ContractedService saved = contractedServiceRepository.save(contractedService);
         return ContractedServiceResponse.from(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public ContractedServiceResponse findById(Long id) {
+        ContractedService contractedService = contractedServiceRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "No contracted service found with id " + id));
+        return ContractedServiceResponse.from(contractedService);
     }
 
     @Transactional(readOnly = true)

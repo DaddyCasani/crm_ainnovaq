@@ -245,13 +245,14 @@ GET {{baseUrl}}/customers/9999/contact-history
 
 ### 7.1 POST - caso exitoso: servicio para cliente real (id=2) -> 201 Created
 ### Confirma el formato del code generado: SRV-{anio}-{numero con padding de 3 ceros}
+### promisedDate ya NO se manda a mano: se calcula solo a partir de businessDaysToComplete (ver seccion 8)
 POST {{baseUrl}}/services
 Content-Type: application/json
 
 {
   "customerId": 2,
   "serviceName": "Mantenimiento de equipo",
-  "promisedDate": "2026-11-15"
+  "businessDaysToComplete": 10
 }
 
 ### 7.2 POST - segundo servicio, para OTRO cliente (id=3) -> el code debe incrementar (ej. SRV-2026-002)
@@ -261,7 +262,7 @@ Content-Type: application/json
 {
   "customerId": 3,
   "serviceName": "Instalacion de red",
-  "promisedDate": "2026-12-01"
+  "businessDaysToComplete": 5
 }
 
 ### 7.3 POST - Error: cliente inexistente -> 404 Not Found
@@ -271,17 +272,17 @@ Content-Type: application/json
 {
   "customerId": 9999,
   "serviceName": "Instalacion",
-  "promisedDate": "2026-11-20"
+  "businessDaysToComplete": 5
 }
 
-### 7.4 POST - Error: promisedDate en el pasado -> 400 Bad Request
+### 7.4 POST - Error: businessDaysToComplete = 0 -> 400 Bad Request
 POST {{baseUrl}}/services
 Content-Type: application/json
 
 {
   "customerId": 2,
   "serviceName": "Reparacion",
-  "promisedDate": "2020-01-01"
+  "businessDaysToComplete": 0
 }
 
 ### 7.5 POST - Error: serviceName en blanco -> 400 Bad Request
@@ -291,20 +292,68 @@ Content-Type: application/json
 {
   "customerId": 2,
   "serviceName": "",
-  "promisedDate": "2026-11-20"
+  "businessDaysToComplete": 5
 }
 
-### 7.6 GET - caso exitoso: listar todos, sin filtro (corre 7.1 y 7.2 primero)
+### 7.6 POST - Error: falta businessDaysToComplete -> 400 Bad Request
+POST {{baseUrl}}/services
+Content-Type: application/json
+
+{
+  "customerId": 2,
+  "serviceName": "Reparacion"
+}
+
+### 7.7 GET - caso exitoso: listar todos, sin filtro (corre 7.1 y 7.2 primero)
 GET {{baseUrl}}/services
 
-### 7.7 GET - filtro por status -> solo servicios IN_PROGRESS
+### 7.8 GET - filtro por status -> solo servicios IN_PROGRESS
 GET {{baseUrl}}/services?status=IN_PROGRESS
 
-### 7.8 GET - filtro por customerId -> solo servicios del cliente 2
+### 7.9 GET - filtro por customerId -> solo servicios del cliente 2
 GET {{baseUrl}}/services?customerId=2
 
-### 7.9 GET - filtros combinados: status + customerId
+### 7.10 GET - filtros combinados: status + customerId
 GET {{baseUrl}}/services?status=IN_PROGRESS&customerId=3
 
-### 7.10 GET - Error: status invalido (no es uno de los 4 valores del enum) -> 400 Bad Request
+### 7.11 GET - Error: status invalido (no es uno de los 4 valores del enum) -> 400 Bad Request
 GET {{baseUrl}}/services?status=FOO
+
+
+### =========================================================
+### 8. Calculo automatico de promisedDate (dias habiles + feriados)
+### =========================================================
+
+### 8.1 POST - 3 dias habiles desde hoy, SIN cruzar ningun feriado de la tabla
+### Verificacion a mano (ejemplo con "hoy" = viernes 2026-10-02):
+###   sab 03-oct (1), dom 04-oct (se salta), lun 05-oct (2), mar 06-oct (3)
+###   -> promisedDate esperado: 2026-10-06
+### Ajusta el conteo si corres esto en otra fecha; la regla es: cuenta desde
+### el dia SIGUIENTE a hoy, sabado SI cuenta, domingo y feriados NO.
+POST {{baseUrl}}/services
+Content-Type: application/json
+
+{
+  "customerId": 2,
+  "serviceName": "Prueba de calculo: 3 dias habiles, sin feriado",
+  "businessDaysToComplete": 3
+}
+
+### 8.2 POST - 15 dias habiles desde hoy, SI cruza un feriado de la tabla
+### Verificacion a mano (ejemplo con "hoy" = viernes 2026-10-02):
+###   cruza los domingos 04, 11 y 18 de octubre, y el feriado 08-oct
+###   (Combate de Angamos) -> promisedDate esperado: 2026-10-21
+POST {{baseUrl}}/services
+Content-Type: application/json
+
+{
+  "customerId": 2,
+  "serviceName": "Prueba de calculo: 15 dias habiles, cruzando feriado del 8 de octubre",
+  "businessDaysToComplete": 15
+}
+
+### 8.3 GET /services/{id} - caso exitoso: id real (usa el id devuelto por 8.2, aqui se asume 4)
+GET {{baseUrl}}/services/4
+
+### 8.4 GET /services/{id} - Error: id inexistente -> 404 Not Found
+GET {{baseUrl}}/services/9999

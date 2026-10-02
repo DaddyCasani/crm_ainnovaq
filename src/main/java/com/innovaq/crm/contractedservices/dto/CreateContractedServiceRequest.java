@@ -1,10 +1,8 @@
 package com.innovaq.crm.contractedservices.dto;
 
-import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-
-import java.time.LocalDate;
+import jakarta.validation.constraints.Positive;
 
 public record CreateContractedServiceRequest(
         @NotNull(message = "customerId is required")
@@ -13,8 +11,8 @@ public record CreateContractedServiceRequest(
         @NotBlank(message = "serviceName is required")
         String serviceName,
 
-        @NotNull(message = "promisedDate is required")
-        @FutureOrPresent(message = "promisedDate cannot be in the past")
-        LocalDate promisedDate
+        @NotNull(message = "businessDaysToComplete is required")
+        @Positive(message = "businessDaysToComplete must be greater than 0")
+        Integer businessDaysToComplete
 ) {
 }
