@@ -357,3 +357,64 @@ GET {{baseUrl}}/services/4
 
 ### 8.4 GET /services/{id} - Error: id inexistente -> 404 Not Found
 GET {{baseUrl}}/services/9999
+
+
+### =========================================================
+### 9. /services/{serviceId}/deliverables - entregables de un servicio
+### =========================================================
+
+### 9.1 POST - caso exitoso: entregable para un servicio real (usa el id de 7.1 o 8.1, aqui se asume 1)
+POST {{baseUrl}}/services/1/deliverables
+Content-Type: application/json
+
+{
+  "type": "MUNICIPAL_LICENSE",
+  "fileName": "Licencia_municipal_v1.pdf",
+  "fileUrl": "https://drive.google.com/file/d/abc123/view"
+}
+
+### 9.2 POST - segundo entregable para el mismo servicio
+POST {{baseUrl}}/services/1/deliverables
+Content-Type: application/json
+
+{
+  "type": "CAD_PLAN",
+  "fileName": "plano_estructural.dwg",
+  "fileUrl": "https://drive.google.com/file/d/def456/view"
+}
+
+### 9.3 POST - Error: servicio inexistente -> 404 Not Found
+POST {{baseUrl}}/services/9999/deliverables
+Content-Type: application/json
+
+{
+  "type": "OTHER",
+  "fileName": "test.pdf",
+  "fileUrl": "https://drive.google.com/file/d/xyz/view"
+}
+
+### 9.4 POST - Error: fileUrl mal formada -> 400 Bad Request
+POST {{baseUrl}}/services/1/deliverables
+Content-Type: application/json
+
+{
+  "type": "CAD_PLAN",
+  "fileName": "plano.dwg",
+  "fileUrl": "esto-no-es-una-url"
+}
+
+### 9.5 POST - Error: fileName en blanco -> 400 Bad Request
+POST {{baseUrl}}/services/1/deliverables
+Content-Type: application/json
+
+{
+  "type": "OTHER",
+  "fileName": "",
+  "fileUrl": "https://drive.google.com/file/d/xyz/view"
+}
+
+### 9.6 GET - caso exitoso: listar entregables del servicio (corre 9.1 y 9.2 primero) -> 2 items
+GET {{baseUrl}}/services/1/deliverables
+
+### 9.7 GET - Error: servicio inexistente -> 404 Not Found (no una lista vacia ambigua)
+GET {{baseUrl}}/services/9999/deliverables
