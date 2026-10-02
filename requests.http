@@ -237,3 +237,74 @@ GET {{baseUrl}}/customers/2/contact-history
 
 ### 6.7 GET - Error: cliente inexistente -> 404 Not Found (no una lista vacia ambigua)
 GET {{baseUrl}}/customers/9999/contact-history
+
+
+### =========================================================
+### 7. /services - servicios contratados
+### =========================================================
+
+### 7.1 POST - caso exitoso: servicio para cliente real (id=2) -> 201 Created
+### Confirma el formato del code generado: SRV-{anio}-{numero con padding de 3 ceros}
+POST {{baseUrl}}/services
+Content-Type: application/json
+
+{
+  "customerId": 2,
+  "serviceName": "Mantenimiento de equipo",
+  "promisedDate": "2026-11-15"
+}
+
+### 7.2 POST - segundo servicio, para OTRO cliente (id=3) -> el code debe incrementar (ej. SRV-2026-002)
+POST {{baseUrl}}/services
+Content-Type: application/json
+
+{
+  "customerId": 3,
+  "serviceName": "Instalacion de red",
+  "promisedDate": "2026-12-01"
+}
+
+### 7.3 POST - Error: cliente inexistente -> 404 Not Found
+POST {{baseUrl}}/services
+Content-Type: application/json
+
+{
+  "customerId": 9999,
+  "serviceName": "Instalacion",
+  "promisedDate": "2026-11-20"
+}
+
+### 7.4 POST - Error: promisedDate en el pasado -> 400 Bad Request
+POST {{baseUrl}}/services
+Content-Type: application/json
+
+{
+  "customerId": 2,
+  "serviceName": "Reparacion",
+  "promisedDate": "2020-01-01"
+}
+
+### 7.5 POST - Error: serviceName en blanco -> 400 Bad Request
+POST {{baseUrl}}/services
+Content-Type: application/json
+
+{
+  "customerId": 2,
+  "serviceName": "",
+  "promisedDate": "2026-11-20"
+}
+
+### 7.6 GET - caso exitoso: listar todos, sin filtro (corre 7.1 y 7.2 primero)
+GET {{baseUrl}}/services
+
+### 7.7 GET - filtro por status -> solo servicios IN_PROGRESS
+GET {{baseUrl}}/services?status=IN_PROGRESS
+
+### 7.8 GET - filtro por customerId -> solo servicios del cliente 2
+GET {{baseUrl}}/services?customerId=2
+
+### 7.9 GET - filtros combinados: status + customerId
+GET {{baseUrl}}/services?status=IN_PROGRESS&customerId=3
+
+### 7.10 GET - Error: status invalido (no es uno de los 4 valores del enum) -> 400 Bad Request
+GET {{baseUrl}}/services?status=FOO
