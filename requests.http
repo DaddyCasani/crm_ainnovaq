@@ -515,3 +515,48 @@ GET {{baseUrl}}/services/1/dispatches
 
 ### 10.8 GET - listar despachos de un servicio sin despachos -> 200, lista vacia []
 GET {{baseUrl}}/services/2/dispatches
+
+
+### =========================================================
+### 11. GlobalExceptionHandler - formato unico de error en TODA la API
+### =========================================================
+### Los 3 casos de abajo deben tener EXACTAMENTE la misma forma de respuesta:
+###   { timestamp, status, error, message, path } -- nada mas, nada menos,
+###   sin importar que modulo o que tipo de validacion los origino.
+
+### 11.1 Fuerza un 404: cliente inexistente
+GET {{baseUrl}}/customers/9999
+
+### 11.2 Fuerza un 400 de validacion @Valid: POST /customers sin legalName
+POST {{baseUrl}}/customers
+Content-Type: application/json
+
+{
+  "documentType": "DNI",
+  "documentNumber": "11223344",
+  "originChannel": "WEB"
+}
+
+### 11.3 Fuerza un 409: documento duplicado (requiere que 1.1 haya corrido antes)
+POST {{baseUrl}}/customers
+Content-Type: application/json
+
+{
+  "documentType": "DNI",
+  "documentNumber": "87654321",
+  "legalName": "Otro Nombre Cualquiera",
+  "originChannel": "WEB"
+}
+
+### 11.4 Mismo formato tambien en otros modulos: 404 en ContactHistory
+GET {{baseUrl}}/customers/9999/contact-history
+
+### 11.5 Mismo formato tambien en otros modulos: 400 de validacion en Deliverable (fileUrl invalida)
+POST {{baseUrl}}/services/1/deliverables
+Content-Type: application/json
+
+{
+  "type": "OTHER",
+  "fileName": "x.pdf",
+  "fileUrl": "no-es-una-url"
+}
