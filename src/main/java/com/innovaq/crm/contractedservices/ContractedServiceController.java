@@ -2,10 +2,12 @@ package com.innovaq.crm.contractedservices;
 
 import com.innovaq.crm.contractedservices.dto.ContractedServiceResponse;
 import com.innovaq.crm.contractedservices.dto.CreateContractedServiceRequest;
+import com.innovaq.crm.contractedservices.dto.UpdateServiceStatusRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -40,5 +42,11 @@ public class ContractedServiceController {
     @GetMapping("/{id}")
     public ContractedServiceResponse findById(@PathVariable Long id) {
         return contractedServiceService.findById(id);
+    }
+
+    @PatchMapping("/{id}/status")
+    public ContractedServiceResponse changeStatus(@PathVariable Long id,
+                                                    @Valid @RequestBody UpdateServiceStatusRequest request) {
+        return contractedServiceService.changeStatus(id, request.status());
     }
 }

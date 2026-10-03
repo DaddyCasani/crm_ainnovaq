@@ -11,10 +11,26 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.Year;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 @Service
 public class ContractedServiceService {
+
+    /**
+     * Allowed status transitions (simple state machine). DELIVERED and CANCELLED
+     * are terminal: nothing leaves them except staying the same (idempotent no-op,
+     * handled separately below, not listed here).
+     */
+    private static final Map<ServiceStatus, Set<ServiceStatus>> ALLOWED_TRANSITIONS = new EnumMap<>(Map.of(
+            ServiceStatus.IN_PROGRESS, EnumSet.of(ServiceStatus.READY_FOR_DELIVERY, ServiceStatus.CANCELLED),
+            ServiceStatus.READY_FOR_DELIVERY, EnumSet.of(ServiceStatus.DELIVERED, ServiceStatus.CANCELLED),
+            ServiceStatus.DELIVERED, EnumSet.noneOf(ServiceStatus.class),
+            ServiceStatus.CANCELLED, EnumSet.noneOf(ServiceStatus.class)
+    ));
 
     private final ContractedServiceRepository contractedServiceRepository;
     private final CustomerService customerService;
@@ -49,10 +65,32 @@ public class ContractedServiceService {
 
     @Transactional(readOnly = true)
     public ContractedServiceResponse findById(Long id) {
-        ContractedService contractedService = contractedServiceRepository.findById(id)
+        return ContractedServiceResponse.from(findEntityById(id));
+    }
+
+    @Transactional
+    public ContractedServiceResponse changeStatus(Long id, ServiceStatus newStatus) {
+        ContractedService contractedService = findEntityById(id);
+        ServiceStatus currentStatus = contractedService.getStatus();
+
+        if (currentStatus == newStatus) {
+            return ContractedServiceResponse.from(contractedService); // idempotent no-op
+        }
+
+        if (!ALLOWED_TRANSITIONS.get(currentStatus).contains(newStatus)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Cannot change status from " + currentStatus + " to " + newStatus);
+        }
+
+        contractedService.setStatus(newStatus);
+        ContractedService saved = contractedServiceRepository.saveAndFlush(contractedService);
+        return ContractedServiceResponse.from(saved);
+    }
+
+    private ContractedService findEntityById(Long id) {
+        return contractedServiceRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "No contracted service found with id " + id));
-        return ContractedServiceResponse.from(contractedService);
     }
 
     @Transactional(readOnly = true)

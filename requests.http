@@ -319,6 +319,38 @@ GET {{baseUrl}}/services?status=IN_PROGRESS&customerId=3
 ### 7.11 GET - Error: status invalido (no es uno de los 4 valores del enum) -> 400 Bad Request
 GET {{baseUrl}}/services?status=FOO
 
+### 7.12 PATCH /services/{id}/status - caso exitoso: IN_PROGRESS -> READY_FOR_DELIVERY (usa el id de 7.1, aqui se asume 1)
+PATCH {{baseUrl}}/services/1/status
+Content-Type: application/json
+
+{
+  "status": "READY_FOR_DELIVERY"
+}
+
+### 7.13 PATCH - Error: transicion invalida, saltar directo a DELIVERED desde IN_PROGRESS (usa el id de 7.2, aqui se asume 2) -> 409
+PATCH {{baseUrl}}/services/2/status
+Content-Type: application/json
+
+{
+  "status": "DELIVERED"
+}
+
+### 7.14 PATCH - no-op: pedir el mismo status que ya tiene -> 200, sin error (corre 7.12 antes)
+PATCH {{baseUrl}}/services/1/status
+Content-Type: application/json
+
+{
+  "status": "READY_FOR_DELIVERY"
+}
+
+### 7.15 PATCH - Error: id inexistente -> 404 Not Found
+PATCH {{baseUrl}}/services/9999/status
+Content-Type: application/json
+
+{
+  "status": "READY_FOR_DELIVERY"
+}
+
 
 ### =========================================================
 ### 8. Calculo automatico de promisedDate (dias habiles + feriados)
