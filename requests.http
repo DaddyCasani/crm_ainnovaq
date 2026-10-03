@@ -450,3 +450,68 @@ GET {{baseUrl}}/services/1/deliverables
 
 ### 9.7 GET - Error: servicio inexistente -> 404 Not Found (no una lista vacia ambigua)
 GET {{baseUrl}}/services/9999/deliverables
+
+
+### =========================================================
+### 10. /services/{serviceId}/dispatch - cierre del ciclo (despacho)
+### =========================================================
+### Flujo sugerido para correr esta seccion de punta a punta:
+###   1. Usa el servicio creado en 7.1 (se asume id=1) con sus deliverables de 9.1/9.2
+###   2. 10.1 lo pasa a READY_FOR_DELIVERY, 10.2 lo despacha, 10.3 confirma que quedo DELIVERED
+###   3. Usa el servicio de 7.2 (se asume id=2), que queda IN_PROGRESS, para el caso 10.4 (409)
+
+### 10.1 PATCH - pasar el servicio 1 a READY_FOR_DELIVERY (requisito para poder despacharlo)
+PATCH {{baseUrl}}/services/1/status
+Content-Type: application/json
+
+{
+  "status": "READY_FOR_DELIVERY"
+}
+
+### 10.2 POST - caso exitoso: despachar servicio 1 con sus deliverables reales (ids 1 y 2 de la seccion 9)
+POST {{baseUrl}}/services/1/dispatch
+Content-Type: application/json
+
+{
+  "recipientEmail": "cliente.final@example.com",
+  "driveFolderUrl": "https://drive.google.com/drive/folders/carpeta-cliente",
+  "deliverableIds": [1, 2]
+}
+
+### 10.3 GET /services/{id} - confirmar que el servicio 1 quedo DELIVERED despues del dispatch
+GET {{baseUrl}}/services/1
+
+### 10.4 POST - Error: despachar un servicio IN_PROGRESS (servicio 2, nunca paso por READY_FOR_DELIVERY) -> 409
+POST {{baseUrl}}/services/2/dispatch
+Content-Type: application/json
+
+{
+  "recipientEmail": "cliente@example.com",
+  "deliverableIds": [1]
+}
+
+### 10.5 POST - Error: servicio inexistente -> 404 Not Found
+POST {{baseUrl}}/services/9999/dispatch
+Content-Type: application/json
+
+{
+  "recipientEmail": "cliente@example.com",
+  "deliverableIds": [1]
+}
+
+### 10.6 POST - Error: deliverableId que no pertenece a este servicio -> 400 Bad Request
+### (usa un deliverableId que sepas que es de OTRO servicio; con los datos de este archivo,
+### cualquier id creado en la seccion 9 para el servicio 1 funciona, prueba con uno de otro servicio)
+POST {{baseUrl}}/services/1/dispatch
+Content-Type: application/json
+
+{
+  "recipientEmail": "cliente@example.com",
+  "deliverableIds": [9999]
+}
+
+### 10.7 GET - listar despachos del servicio 1 (corre 10.2 primero)
+GET {{baseUrl}}/services/1/dispatches
+
+### 10.8 GET - listar despachos de un servicio sin despachos -> 200, lista vacia []
+GET {{baseUrl}}/services/2/dispatches

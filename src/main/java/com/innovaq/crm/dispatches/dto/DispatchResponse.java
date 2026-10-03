@@ -1,0 +1,34 @@
+package com.innovaq.crm.dispatches.dto;
+
+import com.innovaq.crm.dispatches.Dispatch;
+import com.innovaq.crm.dispatches.DispatchStatus;
+import com.innovaq.crm.dispatches.SentDocument;
+
+import java.time.Instant;
+import java.util.List;
+
+public record DispatchResponse(
+        Long id,
+        Long serviceId,
+        String recipientEmail,
+        String subject,
+        String driveFolderUrl,
+        List<SentDocument> sentDocuments,
+        DispatchStatus dispatchStatus,
+        String dispatchedBy,
+        Instant dispatchedAt
+) {
+    public static DispatchResponse from(Dispatch entity) {
+        return new DispatchResponse(
+                entity.getId(),
+                entity.getServiceId(),
+                entity.getRecipientEmail(),
+                entity.getSubject(),
+                entity.getDriveFolderUrl(),
+                entity.getSentDocuments(),
+                entity.getDispatchStatus(),
+                entity.getDispatchedBy(),
+                entity.getDispatchedAt()
+        );
+    }
+}
