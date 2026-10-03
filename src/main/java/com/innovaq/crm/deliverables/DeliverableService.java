@@ -38,4 +38,18 @@ public class DeliverableService {
                 .map(DeliverableResponse::from)
                 .toList();
     }
+
+    /**
+     * Exposed for other modules (DispatchService) to resolve deliverable ids into
+     * DTOs without touching DeliverableRepository or the Deliverable entity directly.
+     * Ids that don't exist are silently absent from the result -- the caller is
+     * responsible for checking the returned size against the requested ids.
+     */
+    @Transactional(readOnly = true)
+    public List<DeliverableResponse> findByIds(List<Long> ids) {
+        return deliverableRepository.findAllById(ids)
+                .stream()
+                .map(DeliverableResponse::from)
+                .toList();
+    }
 }

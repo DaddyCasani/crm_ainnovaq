@@ -87,6 +87,12 @@ public class ContractedServiceService {
         return ContractedServiceResponse.from(saved);
     }
 
+    /** Used internally by the dispatch flow; reuses changeStatus so the transition rule isn't duplicated. */
+    @Transactional
+    public void markAsDelivered(Long id) {
+        changeStatus(id, ServiceStatus.DELIVERED);
+    }
+
     private ContractedService findEntityById(Long id) {
         return contractedServiceRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
