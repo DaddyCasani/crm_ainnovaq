@@ -28,3 +28,7 @@ spring:
       include-stacktrace: never
       include-message: always
       include-binding-errors: always
+
+jwt:
+  secret: ${JWT_SECRET}
+  expiration-minutes: ${JWT_EXPIRATION_MINUTES:60}

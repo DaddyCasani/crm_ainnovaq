@@ -11,11 +11,57 @@
 
 
 ### =========================================================
+### 0. /auth/login - autenticacion (TODOS los demas endpoints ahora
+###    requieren "Authorization: Bearer {token}", excepto este)
+### =========================================================
+
+### 0.1 Caso exitoso -> 200 OK + token + expiresAt
+### "# @name login" permite reusar este token en otras peticiones de este
+### archivo con {{login.response.body.$.token}} (ver 0.5 y la seccion 12).
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@innovaq.com",
+  "password": "Admin123!"
+}
+
+### 0.2 Error: password incorrecto -> 401, mensaje generico "Invalid email or password"
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@innovaq.com",
+  "password": "password-incorrecto"
+}
+
+### 0.3 Error: email inexistente -> 401, el MISMO mensaje generico que 0.2
+### (a proposito: no distinguimos "email no existe" de "password incorrecta",
+### para no revelarle a un atacante que emails SI tienen cuenta en el sistema)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "nadie@innovaq.com",
+  "password": "Admin123!"
+}
+
+### 0.4 Error: GET /customers SIN token -> 401 (antes de este modulo, hubiera sido 200)
+GET {{baseUrl}}/customers
+
+### 0.5 Caso exitoso: GET /customers CON token valido (reusa el token de 0.1) -> 200 OK
+GET {{baseUrl}}/customers
+Authorization: Bearer {{login.response.body.$.token}}
+
+
+### =========================================================
 ### 1. POST /customers - crear un cliente
 ### =========================================================
 
 ### 1.1 Caso exitoso -> 201 Created
 POST {{baseUrl}}/customers
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -34,6 +80,7 @@ Content-Type: application/json
 
 ### 1.2 Error: documentNumber con formato invalido para el documentType -> 400 Bad Request
 POST {{baseUrl}}/customers
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -45,6 +92,7 @@ Content-Type: application/json
 
 ### 1.3 Error: documentNumber duplicado (requiere que 1.1 ya haya corrido) -> 409 Conflict
 POST {{baseUrl}}/customers
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -61,15 +109,19 @@ Content-Type: application/json
 
 ### 2.1 Caso exitoso: listar todos (activos e inactivos) -> 200 OK
 GET {{baseUrl}}/customers
+Authorization: Bearer {{login.response.body.$.token}}
 
 ### 2.2 Filtrar solo activos -> 200 OK
 GET {{baseUrl}}/customers?active=true
+Authorization: Bearer {{login.response.body.$.token}}
 
 ### 2.3 Filtrar solo inactivos -> 200 OK
 GET {{baseUrl}}/customers?active=false
+Authorization: Bearer {{login.response.body.$.token}}
 
 ### 2.4 Error: valor de active que no es booleano -> 400 Bad Request
 GET {{baseUrl}}/customers?active=noesunbooleano
+Authorization: Bearer {{login.response.body.$.token}}
 
 
 ### =========================================================
@@ -78,9 +130,11 @@ GET {{baseUrl}}/customers?active=noesunbooleano
 
 ### 3.1 Caso exitoso: id existente -> 200 OK
 GET {{baseUrl}}/customers/1
+Authorization: Bearer {{login.response.body.$.token}}
 
 ### 3.2 Error: id inexistente -> 404 Not Found, sin stack trace
 GET {{baseUrl}}/customers/9999
+Authorization: Bearer {{login.response.body.$.token}}
 
 
 ### =========================================================
@@ -89,6 +143,7 @@ GET {{baseUrl}}/customers/9999
 
 ### 4.1 Caso exitoso: un solo campo -> 200 OK, el resto NO se borra
 PATCH {{baseUrl}}/customers/1
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -97,6 +152,7 @@ Content-Type: application/json
 
 ### 4.2 Error: documentNumber duplicado de OTRO cliente -> 409 Conflict
 PATCH {{baseUrl}}/customers/1
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -105,6 +161,7 @@ Content-Type: application/json
 
 ### 4.3 Error: id inexistente -> 404 Not Found, sin stack trace
 PATCH {{baseUrl}}/customers/9999
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -114,6 +171,7 @@ Content-Type: application/json
 ### 4.4 Error: legalName en blanco -> 400 Bad Request
 ### Corre el GET de abajo despues y confirma que legalName NO cambio
 PATCH {{baseUrl}}/customers/1
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -122,10 +180,12 @@ Content-Type: application/json
 
 ### 4.4b Confirmacion: legalName no se modifico tras el 400 de arriba
 GET {{baseUrl}}/customers/1
+Authorization: Bearer {{login.response.body.$.token}}
 
 ### 4.5 Error: primaryEmail vacio ("") -> 400 Bad Request
 ### Corre el GET de abajo despues y confirma que primaryEmail NO cambio
 PATCH {{baseUrl}}/customers/1
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -134,6 +194,7 @@ Content-Type: application/json
 
 ### 4.5b Confirmacion: primaryEmail no se modifico tras el 400 de arriba
 GET {{baseUrl}}/customers/1
+Authorization: Bearer {{login.response.body.$.token}}
 
 
 ### =========================================================
@@ -142,6 +203,7 @@ GET {{baseUrl}}/customers/1
 
 ### 5.1 Caso exitoso: desactivar un cliente activo -> 200 OK, active:false
 PATCH {{baseUrl}}/customers/1/status
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -150,6 +212,7 @@ Content-Type: application/json
 
 ### 5.2 No-op: desactivar uno que YA esta inactivo (corre 5.1 primero) -> 200 OK, sin error
 PATCH {{baseUrl}}/customers/1/status
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -158,6 +221,7 @@ Content-Type: application/json
 
 ### 5.3 Reactivarlo, para dejar todo como estaba -> 200 OK, active:true
 PATCH {{baseUrl}}/customers/1/status
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -166,6 +230,7 @@ Content-Type: application/json
 
 ### 5.4 Error: falta el campo "active" -> 400 Bad Request ("active is required")
 PATCH {{baseUrl}}/customers/1/status
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -173,6 +238,7 @@ Content-Type: application/json
 
 ### 5.5 Error: id inexistente -> 404 Not Found, sin stack trace
 PATCH {{baseUrl}}/customers/9999/status
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -186,6 +252,7 @@ Content-Type: application/json
 
 ### 6.1 POST - caso exitoso: registrar interaccion para un cliente real (id=2) -> 201 Created
 POST {{baseUrl}}/customers/2/contact-history
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -196,6 +263,7 @@ Content-Type: application/json
 
 ### 6.2 POST - segunda interaccion para el mismo cliente (queda mas reciente que 6.1)
 POST {{baseUrl}}/customers/2/contact-history
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -206,6 +274,7 @@ Content-Type: application/json
 
 ### 6.3 POST - Error: cliente inexistente -> 404 Not Found (no un error de FK roto)
 POST {{baseUrl}}/customers/9999/contact-history
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -215,6 +284,7 @@ Content-Type: application/json
 
 ### 6.4 POST - Error: summary en blanco -> 400 Bad Request
 POST {{baseUrl}}/customers/2/contact-history
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -224,6 +294,7 @@ Content-Type: application/json
 
 ### 6.5 POST - Error: channel invalido (no es uno de los 4 valores del enum) -> 400 Bad Request
 POST {{baseUrl}}/customers/2/contact-history
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -234,9 +305,11 @@ Content-Type: application/json
 ### 6.6 GET - caso exitoso: listar historial del cliente 2 (corre 6.1 y 6.2 primero)
 ### Debe venir 6.2 (IN_PERSON, "Visita a oficina...") primero, luego 6.1 (PHONE_CALL) -> orden descendente por contactDate
 GET {{baseUrl}}/customers/2/contact-history
+Authorization: Bearer {{login.response.body.$.token}}
 
 ### 6.7 GET - Error: cliente inexistente -> 404 Not Found (no una lista vacia ambigua)
 GET {{baseUrl}}/customers/9999/contact-history
+Authorization: Bearer {{login.response.body.$.token}}
 
 
 ### =========================================================
@@ -247,6 +320,7 @@ GET {{baseUrl}}/customers/9999/contact-history
 ### Confirma el formato del code generado: SRV-{anio}-{numero con padding de 3 ceros}
 ### promisedDate ya NO se manda a mano: se calcula solo a partir de businessDaysToComplete (ver seccion 8)
 POST {{baseUrl}}/services
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -257,6 +331,7 @@ Content-Type: application/json
 
 ### 7.2 POST - segundo servicio, para OTRO cliente (id=3) -> el code debe incrementar (ej. SRV-2026-002)
 POST {{baseUrl}}/services
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -267,6 +342,7 @@ Content-Type: application/json
 
 ### 7.3 POST - Error: cliente inexistente -> 404 Not Found
 POST {{baseUrl}}/services
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -277,6 +353,7 @@ Content-Type: application/json
 
 ### 7.4 POST - Error: businessDaysToComplete = 0 -> 400 Bad Request
 POST {{baseUrl}}/services
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -287,6 +364,7 @@ Content-Type: application/json
 
 ### 7.5 POST - Error: serviceName en blanco -> 400 Bad Request
 POST {{baseUrl}}/services
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -297,6 +375,7 @@ Content-Type: application/json
 
 ### 7.6 POST - Error: falta businessDaysToComplete -> 400 Bad Request
 POST {{baseUrl}}/services
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -306,21 +385,27 @@ Content-Type: application/json
 
 ### 7.7 GET - caso exitoso: listar todos, sin filtro (corre 7.1 y 7.2 primero)
 GET {{baseUrl}}/services
+Authorization: Bearer {{login.response.body.$.token}}
 
 ### 7.8 GET - filtro por status -> solo servicios IN_PROGRESS
 GET {{baseUrl}}/services?status=IN_PROGRESS
+Authorization: Bearer {{login.response.body.$.token}}
 
 ### 7.9 GET - filtro por customerId -> solo servicios del cliente 2
 GET {{baseUrl}}/services?customerId=2
+Authorization: Bearer {{login.response.body.$.token}}
 
 ### 7.10 GET - filtros combinados: status + customerId
 GET {{baseUrl}}/services?status=IN_PROGRESS&customerId=3
+Authorization: Bearer {{login.response.body.$.token}}
 
 ### 7.11 GET - Error: status invalido (no es uno de los 4 valores del enum) -> 400 Bad Request
 GET {{baseUrl}}/services?status=FOO
+Authorization: Bearer {{login.response.body.$.token}}
 
 ### 7.12 PATCH /services/{id}/status - caso exitoso: IN_PROGRESS -> READY_FOR_DELIVERY (usa el id de 7.1, aqui se asume 1)
 PATCH {{baseUrl}}/services/1/status
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -329,6 +414,7 @@ Content-Type: application/json
 
 ### 7.13 PATCH - Error: transicion invalida, saltar directo a DELIVERED desde IN_PROGRESS (usa el id de 7.2, aqui se asume 2) -> 409
 PATCH {{baseUrl}}/services/2/status
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -337,6 +423,7 @@ Content-Type: application/json
 
 ### 7.14 PATCH - no-op: pedir el mismo status que ya tiene -> 200, sin error (corre 7.12 antes)
 PATCH {{baseUrl}}/services/1/status
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -345,6 +432,7 @@ Content-Type: application/json
 
 ### 7.15 PATCH - Error: id inexistente -> 404 Not Found
 PATCH {{baseUrl}}/services/9999/status
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -363,6 +451,7 @@ Content-Type: application/json
 ### Ajusta el conteo si corres esto en otra fecha; la regla es: cuenta desde
 ### el dia SIGUIENTE a hoy, sabado SI cuenta, domingo y feriados NO.
 POST {{baseUrl}}/services
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -376,6 +465,7 @@ Content-Type: application/json
 ###   cruza los domingos 04, 11 y 18 de octubre, y el feriado 08-oct
 ###   (Combate de Angamos) -> promisedDate esperado: 2026-10-21
 POST {{baseUrl}}/services
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -386,9 +476,11 @@ Content-Type: application/json
 
 ### 8.3 GET /services/{id} - caso exitoso: id real (usa el id devuelto por 8.2, aqui se asume 4)
 GET {{baseUrl}}/services/4
+Authorization: Bearer {{login.response.body.$.token}}
 
 ### 8.4 GET /services/{id} - Error: id inexistente -> 404 Not Found
 GET {{baseUrl}}/services/9999
+Authorization: Bearer {{login.response.body.$.token}}
 
 
 ### =========================================================
@@ -397,6 +489,7 @@ GET {{baseUrl}}/services/9999
 
 ### 9.1 POST - caso exitoso: entregable para un servicio real (usa el id de 7.1 o 8.1, aqui se asume 1)
 POST {{baseUrl}}/services/1/deliverables
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -407,6 +500,7 @@ Content-Type: application/json
 
 ### 9.2 POST - segundo entregable para el mismo servicio
 POST {{baseUrl}}/services/1/deliverables
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -417,6 +511,7 @@ Content-Type: application/json
 
 ### 9.3 POST - Error: servicio inexistente -> 404 Not Found
 POST {{baseUrl}}/services/9999/deliverables
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -427,6 +522,7 @@ Content-Type: application/json
 
 ### 9.4 POST - Error: fileUrl mal formada -> 400 Bad Request
 POST {{baseUrl}}/services/1/deliverables
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -437,6 +533,7 @@ Content-Type: application/json
 
 ### 9.5 POST - Error: fileName en blanco -> 400 Bad Request
 POST {{baseUrl}}/services/1/deliverables
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -447,9 +544,11 @@ Content-Type: application/json
 
 ### 9.6 GET - caso exitoso: listar entregables del servicio (corre 9.1 y 9.2 primero) -> 2 items
 GET {{baseUrl}}/services/1/deliverables
+Authorization: Bearer {{login.response.body.$.token}}
 
 ### 9.7 GET - Error: servicio inexistente -> 404 Not Found (no una lista vacia ambigua)
 GET {{baseUrl}}/services/9999/deliverables
+Authorization: Bearer {{login.response.body.$.token}}
 
 
 ### =========================================================
@@ -462,6 +561,7 @@ GET {{baseUrl}}/services/9999/deliverables
 
 ### 10.1 PATCH - pasar el servicio 1 a READY_FOR_DELIVERY (requisito para poder despacharlo)
 PATCH {{baseUrl}}/services/1/status
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -470,6 +570,7 @@ Content-Type: application/json
 
 ### 10.2 POST - caso exitoso: despachar servicio 1 con sus deliverables reales (ids 1 y 2 de la seccion 9)
 POST {{baseUrl}}/services/1/dispatch
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -480,9 +581,11 @@ Content-Type: application/json
 
 ### 10.3 GET /services/{id} - confirmar que el servicio 1 quedo DELIVERED despues del dispatch
 GET {{baseUrl}}/services/1
+Authorization: Bearer {{login.response.body.$.token}}
 
 ### 10.4 POST - Error: despachar un servicio IN_PROGRESS (servicio 2, nunca paso por READY_FOR_DELIVERY) -> 409
 POST {{baseUrl}}/services/2/dispatch
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -492,6 +595,7 @@ Content-Type: application/json
 
 ### 10.5 POST - Error: servicio inexistente -> 404 Not Found
 POST {{baseUrl}}/services/9999/dispatch
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -503,6 +607,7 @@ Content-Type: application/json
 ### (usa un deliverableId que sepas que es de OTRO servicio; con los datos de este archivo,
 ### cualquier id creado en la seccion 9 para el servicio 1 funciona, prueba con uno de otro servicio)
 POST {{baseUrl}}/services/1/dispatch
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -512,9 +617,11 @@ Content-Type: application/json
 
 ### 10.7 GET - listar despachos del servicio 1 (corre 10.2 primero)
 GET {{baseUrl}}/services/1/dispatches
+Authorization: Bearer {{login.response.body.$.token}}
 
 ### 10.8 GET - listar despachos de un servicio sin despachos -> 200, lista vacia []
 GET {{baseUrl}}/services/2/dispatches
+Authorization: Bearer {{login.response.body.$.token}}
 
 
 ### =========================================================
@@ -526,9 +633,11 @@ GET {{baseUrl}}/services/2/dispatches
 
 ### 11.1 Fuerza un 404: cliente inexistente
 GET {{baseUrl}}/customers/9999
+Authorization: Bearer {{login.response.body.$.token}}
 
 ### 11.2 Fuerza un 400 de validacion @Valid: POST /customers sin legalName
 POST {{baseUrl}}/customers
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -539,6 +648,7 @@ Content-Type: application/json
 
 ### 11.3 Fuerza un 409: documento duplicado (requiere que 1.1 haya corrido antes)
 POST {{baseUrl}}/customers
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -550,9 +660,11 @@ Content-Type: application/json
 
 ### 11.4 Mismo formato tambien en otros modulos: 404 en ContactHistory
 GET {{baseUrl}}/customers/9999/contact-history
+Authorization: Bearer {{login.response.body.$.token}}
 
 ### 11.5 Mismo formato tambien en otros modulos: 400 de validacion en Deliverable (fileUrl invalida)
 POST {{baseUrl}}/services/1/deliverables
+Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
@@ -560,3 +672,72 @@ Content-Type: application/json
   "fileName": "x.pdf",
   "fileUrl": "no-es-una-url"
 }
+
+
+### =========================================================
+### 12. Dispatch.dispatchedBy - debe quedar con el email real del usuario
+###     autenticado (SecurityContextHolder), no null. Flujo autocontenido:
+###     crea su propio cliente/servicio/entregable para no depender del
+###     resto del archivo. Requiere que 0.1 (login) haya corrido antes.
+### =========================================================
+
+### 12.1 Crear un cliente nuevo para esta prueba
+# @name dispatchedByCustomer
+POST {{baseUrl}}/customers
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.token}}
+
+{
+  "documentType": "DNI",
+  "documentNumber": "55667788",
+  "legalName": "Cliente Prueba DispatchedBy",
+  "originChannel": "WEB"
+}
+
+### 12.2 Crear un servicio para ese cliente
+# @name dispatchedByService
+POST {{baseUrl}}/services
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.token}}
+
+{
+  "customerId": {{dispatchedByCustomer.response.body.$.id}},
+  "serviceName": "Prueba de dispatchedBy",
+  "businessDaysToComplete": 5
+}
+
+### 12.3 Subir un entregable para ese servicio
+# @name dispatchedByDeliverable
+POST {{baseUrl}}/services/{{dispatchedByService.response.body.$.id}}/deliverables
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.token}}
+
+{
+  "type": "OTHER",
+  "fileName": "prueba_dispatchedBy.pdf",
+  "fileUrl": "https://drive.google.com/file/d/prueba/view"
+}
+
+### 12.4 Pasar el servicio a READY_FOR_DELIVERY (requisito para poder despacharlo)
+PATCH {{baseUrl}}/services/{{dispatchedByService.response.body.$.id}}/status
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.token}}
+
+{
+  "status": "READY_FOR_DELIVERY"
+}
+
+### 12.5 Despachar, autenticado como admin@innovaq.com (el login de 0.1)
+# @name dispatchedByDispatch
+POST {{baseUrl}}/services/{{dispatchedByService.response.body.$.id}}/dispatch
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.token}}
+
+{
+  "recipientEmail": "cliente.prueba@example.com",
+  "deliverableIds": [{{dispatchedByDeliverable.response.body.$.id}}]
+}
+
+### 12.6 Confirmar: dispatchedBy debe ser "admin@innovaq.com", no null
+GET {{baseUrl}}/services/{{dispatchedByService.response.body.$.id}}/dispatches
+Authorization: Bearer {{login.response.body.$.token}}

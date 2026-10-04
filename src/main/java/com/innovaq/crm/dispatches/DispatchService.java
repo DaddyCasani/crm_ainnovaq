@@ -8,6 +8,7 @@ import com.innovaq.crm.deliverables.dto.DeliverableResponse;
 import com.innovaq.crm.dispatches.dto.CreateDispatchRequest;
 import com.innovaq.crm.dispatches.dto.DispatchResponse;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -77,6 +78,10 @@ public class DispatchService {
                 sentDocuments,
                 DispatchStatus.SENT
         );
+        // The JWT filter already put the logged-in user's email into the
+        // SecurityContext for this request; getName() returns that email
+        // (it's the "username" our JwtAuthenticationFilter set as principal).
+        dispatchEntity.setDispatchedBy(SecurityContextHolder.getContext().getAuthentication().getName());
         Dispatch saved = dispatchRepository.save(dispatchEntity);
 
         contractedServiceService.markAsDelivered(serviceId);

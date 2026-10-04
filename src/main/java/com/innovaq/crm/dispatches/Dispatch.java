@@ -56,7 +56,7 @@ public class Dispatch {
     @Column(name = "dispatch_status", nullable = false, length = 10)
     private DispatchStatus dispatchStatus;
 
-    /** Null until there's a login system; will hold the user who triggered the dispatch. */
+    /** Email of the authenticated user who triggered the dispatch (set from SecurityContextHolder). */
     @Column(name = "dispatched_by", length = 150)
     private String dispatchedBy;
 
