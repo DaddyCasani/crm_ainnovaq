@@ -4,6 +4,7 @@ import com.innovaq.crm.contractedservices.dto.ContractedServiceResponse;
 import com.innovaq.crm.contractedservices.dto.CreateContractedServiceRequest;
 import com.innovaq.crm.contractedservices.dto.UpdateServiceStatusRequest;
 import com.innovaq.crm.shared.PagedResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/services")
+@Tag(name = "Contracted Services")
 public class ContractedServiceController {
 
     private final ContractedServiceService contractedServiceService;

@@ -2,6 +2,7 @@ package com.innovaq.crm.contacthistory;
 
 import com.innovaq.crm.contacthistory.dto.ContactHistoryResponse;
 import com.innovaq.crm.contacthistory.dto.CreateContactHistoryRequest;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,6 +17,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/customers/{customerId}/contact-history")
+@Tag(name = "Contact History")
 public class ContactHistoryController {
 
     private final ContactHistoryService contactHistoryService;

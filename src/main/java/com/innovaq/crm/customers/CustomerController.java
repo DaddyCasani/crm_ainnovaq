@@ -6,6 +6,8 @@ import com.innovaq.crm.customers.dto.CreateCustomerRequest;
 import com.innovaq.crm.customers.dto.CustomerResponse;
 import com.innovaq.crm.customers.dto.UpdateCustomerRequest;
 import com.innovaq.crm.shared.PagedResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -23,6 +25,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/customers")
+@Tag(name = "Customers")
 public class CustomerController {
 
     private final CustomerService customerService;
@@ -59,6 +62,7 @@ public class CustomerController {
     }
 
     @GetMapping("/{id}/audit-log")
+    @Operation(tags = {"Audit"})
     public List<AuditLogResponse> findAuditLog(@PathVariable Long id) {
         return customerService.findAuditLog(id);
     }

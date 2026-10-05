@@ -2,6 +2,7 @@ package com.innovaq.crm.deliverables;
 
 import com.innovaq.crm.deliverables.dto.CreateDeliverableRequest;
 import com.innovaq.crm.deliverables.dto.DeliverableResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,6 +17,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/services/{serviceId}/deliverables")
+@Tag(name = "Deliverables")
 public class DeliverableController {
 
     private final DeliverableService deliverableService;
