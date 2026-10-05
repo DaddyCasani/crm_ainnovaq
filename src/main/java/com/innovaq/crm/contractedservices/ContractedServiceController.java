@@ -3,7 +3,9 @@ package com.innovaq.crm.contractedservices;
 import com.innovaq.crm.contractedservices.dto.ContractedServiceResponse;
 import com.innovaq.crm.contractedservices.dto.CreateContractedServiceRequest;
 import com.innovaq.crm.contractedservices.dto.UpdateServiceStatusRequest;
+import com.innovaq.crm.shared.PagedResponse;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,8 +16,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/services")
@@ -34,9 +34,10 @@ public class ContractedServiceController {
     }
 
     @GetMapping
-    public List<ContractedServiceResponse> findAll(@RequestParam(required = false) ServiceStatus status,
-                                                     @RequestParam(required = false) Long customerId) {
-        return contractedServiceService.findAll(status, customerId);
+    public PagedResponse<ContractedServiceResponse> findAll(@RequestParam(required = false) ServiceStatus status,
+                                                              @RequestParam(required = false) Long customerId,
+                                                              Pageable pageable) {
+        return contractedServiceService.findAll(status, customerId, pageable);
     }
 
     @GetMapping("/{id}")

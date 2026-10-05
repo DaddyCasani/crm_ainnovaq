@@ -7,6 +7,9 @@ import com.innovaq.crm.customers.dto.CreateCustomerRequest;
 import com.innovaq.crm.customers.dto.CustomerResponse;
 import com.innovaq.crm.customers.dto.DocumentNumberFormat;
 import com.innovaq.crm.customers.dto.UpdateCustomerRequest;
+import com.innovaq.crm.shared.PagedResponse;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,12 +55,17 @@ public class CustomerService {
     }
 
     @Transactional(readOnly = true)
-    public List<CustomerResponse> findAll(Boolean active) {
-        List<Customer> customers = (active == null)
-                ? customerRepository.findAll()
-                : customerRepository.findByActive(active);
+    public PagedResponse<CustomerResponse> findAll(Boolean active, Pageable pageable) {
+        Page<Customer> page = (active == null)
+                ? customerRepository.findAll(pageable)
+                : customerRepository.findByActive(active, pageable);
 
-        return customers.stream()
+        return PagedResponse.from(page, CustomerResponse::from);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CustomerResponse> findActive() {
+        return customerRepository.findByActive(true).stream()
                 .map(CustomerResponse::from)
                 .toList();
     }

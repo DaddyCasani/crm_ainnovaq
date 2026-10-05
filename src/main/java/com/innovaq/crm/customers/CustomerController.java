@@ -5,7 +5,9 @@ import com.innovaq.crm.customers.dto.ChangeStatusRequest;
 import com.innovaq.crm.customers.dto.CreateCustomerRequest;
 import com.innovaq.crm.customers.dto.CustomerResponse;
 import com.innovaq.crm.customers.dto.UpdateCustomerRequest;
+import com.innovaq.crm.shared.PagedResponse;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -36,8 +38,9 @@ public class CustomerController {
     }
 
     @GetMapping
-    public List<CustomerResponse> findAll(@RequestParam(required = false) Boolean active) {
-        return customerService.findAll(active);
+    public PagedResponse<CustomerResponse> findAll(@RequestParam(required = false) Boolean active,
+                                                     Pageable pageable) {
+        return customerService.findAll(active, pageable);
     }
 
     @GetMapping("/{id}")

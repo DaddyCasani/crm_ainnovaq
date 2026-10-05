@@ -4,11 +4,15 @@ import com.innovaq.crm.contractedservices.dto.ContractedServiceResponse;
 import com.innovaq.crm.contractedservices.dto.CreateContractedServiceRequest;
 import com.innovaq.crm.customers.CustomerService;
 import com.innovaq.crm.holidays.BusinessDayCalculator;
+import com.innovaq.crm.shared.PagedResponse;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Year;
 import java.util.EnumMap;
@@ -31,6 +35,8 @@ public class ContractedServiceService {
             ServiceStatus.DELIVERED, EnumSet.noneOf(ServiceStatus.class),
             ServiceStatus.CANCELLED, EnumSet.noneOf(ServiceStatus.class)
     ));
+
+    private static final int AT_RISK_BUSINESS_DAYS = 2;
 
     private final ContractedServiceRepository contractedServiceRepository;
     private final CustomerService customerService;
@@ -100,21 +106,19 @@ public class ContractedServiceService {
     }
 
     @Transactional(readOnly = true)
-    public List<ContractedServiceResponse> findAll(ServiceStatus status, Long customerId) {
-        List<ContractedService> services;
+    public PagedResponse<ContractedServiceResponse> findAll(ServiceStatus status, Long customerId, Pageable pageable) {
+        Page<ContractedService> page;
         if (status != null && customerId != null) {
-            services = contractedServiceRepository.findByStatusAndCustomerId(status, customerId);
+            page = contractedServiceRepository.findByStatusAndCustomerId(status, customerId, pageable);
         } else if (status != null) {
-            services = contractedServiceRepository.findByStatus(status);
+            page = contractedServiceRepository.findByStatus(status, pageable);
         } else if (customerId != null) {
-            services = contractedServiceRepository.findByCustomerId(customerId);
+            page = contractedServiceRepository.findByCustomerId(customerId, pageable);
         } else {
-            services = contractedServiceRepository.findAll();
+            page = contractedServiceRepository.findAll(pageable);
         }
 
-        return services.stream()
-                .map(ContractedServiceResponse::from)
-                .toList();
+        return PagedResponse.from(page, ContractedServiceResponse::from);
     }
 
     /** Builds e.g. "SRV-2026-001": prefix + current year + zero-padded count of services created this year. */
@@ -123,5 +127,21 @@ public class ContractedServiceService {
         long countThisYear = contractedServiceRepository.countByCodeStartingWith(prefix);
         long nextNumber = countThisYear + 1;
         return prefix + String.format("%03d", nextNumber);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ContractedServiceResponse> findAtRisk() {
+        LocalDate horizon = businessDayCalculator.calculateDueDate(LocalDate.now(), AT_RISK_BUSINESS_DAYS);
+        return contractedServiceRepository.findByStatusInAndPromisedDateLessThanEqual(
+                        EnumSet.of(ServiceStatus.IN_PROGRESS, ServiceStatus.READY_FOR_DELIVERY),
+                        horizon)
+                .stream()
+                .map(ContractedServiceResponse::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Set<Long> findCustomerIdsContractedSince(Instant since) {
+        return contractedServiceRepository.findDistinctCustomerIdsContractedSince(since);
     }
 }

@@ -104,10 +104,12 @@ Content-Type: application/json
 
 
 ### =========================================================
-### 2. GET /customers - listar, con filtro opcional ?active=
+### 2. GET /customers - listar (paginado), con filtro opcional ?active=
+### La respuesta ya NO es un array plano: { content, page, size, totalElements, totalPages }
+### Default: page=0, size=20. Tope de size=100 (si pides más, Spring lo recorta).
 ### =========================================================
 
-### 2.1 Caso exitoso: listar todos (activos e inactivos) -> 200 OK
+### 2.1 Caso exitoso: listar todos (activos e inactivos), paginación default -> 200 OK
 GET {{baseUrl}}/customers
 Authorization: Bearer {{login.response.body.$.token}}
 
@@ -384,6 +386,7 @@ Content-Type: application/json
 }
 
 ### 7.7 GET - caso exitoso: listar todos, sin filtro (corre 7.1 y 7.2 primero)
+### Respuesta paginada: { content, page, size, totalElements, totalPages }
 GET {{baseUrl}}/services
 Authorization: Bearer {{login.response.body.$.token}}
 
@@ -794,4 +797,44 @@ Authorization: Bearer {{login.response.body.$.token}}
 ### 13.6 Error: cliente inexistente -> 404 Not Found
 GET {{baseUrl}}/customers/9999/audit-log
 Authorization: Bearer {{login.response.body.$.token}}
+
+
+### =========================================================
+### 14. Paginación - GET /customers y GET /services
+###     Requiere que 0.1 (login) haya corrido antes.
+### =========================================================
+
+### 14.1 Default: sin page/size -> page=0, size=20
+GET {{baseUrl}}/customers
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 14.2 Pedir page=1&size=5 (segunda página, 5 items)
+GET {{baseUrl}}/customers?page=1&size=5
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 14.3 Combinar paginación con filtro existente
+GET {{baseUrl}}/customers?active=true&page=0&size=5
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 14.4 size=10000 -> Spring recorta al tope (size de la respuesta debe ser 100, no 10000)
+GET {{baseUrl}}/customers?page=0&size=10000
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 14.5 Lo mismo en /services: default
+GET {{baseUrl}}/services
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 14.6 /services page=1&size=5
+GET {{baseUrl}}/services?page=1&size=5
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 14.7 /services filtro + paginación
+GET {{baseUrl}}/services?status=IN_PROGRESS&page=0&size=5
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 14.8 /services size=10000 -> size de la respuesta debe ser 100
+GET {{baseUrl}}/services?page=0&size=10000
+Authorization: Bearer {{login.response.body.$.token}}
+
+
 
