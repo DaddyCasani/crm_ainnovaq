@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class ContactHistoryService {
@@ -46,5 +47,10 @@ public class ContactHistoryService {
                 .stream()
                 .map(ContactHistoryResponse::from)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Set<Long> findCustomerIdsContactedSince(Instant since) {
+        return contactHistoryRepository.findDistinctCustomerIdsContactedSince(since);
     }
 }

@@ -837,4 +837,20 @@ GET {{baseUrl}}/services?page=0&size=10000
 Authorization: Bearer {{login.response.body.$.token}}
 
 
+### =========================================================
+### 15. Endpoints de riesgo (alerts)
+###     Requiere que 0.1 (login) haya corrido antes.
+### =========================================================
+
+### 15.1 GET /services/at-risk -> servicios IN_PROGRESS o READY_FOR_DELIVERY
+###     con promisedDate vencida o a 2 dias habiles o menos. Nunca DELIVERED/CANCELLED.
+GET {{baseUrl}}/services/at-risk
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 15.2 GET /customers/at-risk -> clientes activos sin ContactHistory NI
+###     ContractedService en los ultimos 6 meses
+GET {{baseUrl}}/customers/at-risk
+Authorization: Bearer {{login.response.body.$.token}}
+
+
 
