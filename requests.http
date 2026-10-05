@@ -741,3 +741,57 @@ Authorization: Bearer {{login.response.body.$.token}}
 ### 12.6 Confirmar: dispatchedBy debe ser "admin@innovaq.com", no null
 GET {{baseUrl}}/services/{{dispatchedByService.response.body.$.id}}/dispatches
 Authorization: Bearer {{login.response.body.$.token}}
+
+
+### =========================================================
+### 13. GET /customers/{id}/audit-log - historial de cambios de un cliente
+###     Requiere que 0.1 (login) haya corrido antes.
+### =========================================================
+
+### 13.1 Crear un cliente dedicado a esta prueba
+# @name auditCustomer
+POST {{baseUrl}}/customers
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.token}}
+
+{
+  "documentType": "DNI",
+  "documentNumber": "99887766",
+  "legalName": "Cliente Auditoria Original",
+  "phone": "111222333",
+  "originChannel": "WEB"
+}
+
+### 13.2 PATCH cambiando 2 campos (legalName y phone) -> 200
+PATCH {{baseUrl}}/customers/{{auditCustomer.response.body.$.id}}
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.token}}
+
+{
+  "legalName": "Cliente Auditoria Editado",
+  "phone": "999888777"
+}
+
+### 13.3 GET audit-log -> 2 entradas (legalName y phone), changedBy = admin@innovaq.com
+### oldValue/newValue deben coincidir con 13.1 vs 13.2
+GET {{baseUrl}}/customers/{{auditCustomer.response.body.$.id}}/audit-log
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 13.4 PATCH con los MISMOS valores que ya tiene -> 200, SIN filas nuevas de auditoria
+PATCH {{baseUrl}}/customers/{{auditCustomer.response.body.$.id}}
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.token}}
+
+{
+  "legalName": "Cliente Auditoria Editado",
+  "phone": "999888777"
+}
+
+### 13.5 GET audit-log de nuevo: sigue habiendo exactamente 2 entradas (no 4)
+GET {{baseUrl}}/customers/{{auditCustomer.response.body.$.id}}/audit-log
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 13.6 Error: cliente inexistente -> 404 Not Found
+GET {{baseUrl}}/customers/9999/audit-log
+Authorization: Bearer {{login.response.body.$.token}}
+

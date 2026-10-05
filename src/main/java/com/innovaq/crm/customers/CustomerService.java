@@ -1,5 +1,7 @@
 package com.innovaq.crm.customers;
 
+import com.innovaq.crm.audit.AuditService;
+import com.innovaq.crm.audit.dto.AuditLogResponse;
 import com.innovaq.crm.customers.dto.ChangeStatusRequest;
 import com.innovaq.crm.customers.dto.CreateCustomerRequest;
 import com.innovaq.crm.customers.dto.CustomerResponse;
@@ -11,14 +13,17 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class CustomerService {
 
     private final CustomerRepository customerRepository;
+    private final AuditService auditService;
 
-    public CustomerService(CustomerRepository customerRepository) {
+    public CustomerService(CustomerRepository customerRepository, AuditService auditService) {
         this.customerRepository = customerRepository;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -71,9 +76,11 @@ public class CustomerService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "No customer found with id " + id));
 
-        // documentType puede cambiar en el mismo request; si no viene, usamos
-        // el que el cliente ya tiene guardado para validar el formato del número.
+        // Capture old values BEFORE mutating. Hibernate @PostUpdate cannot do
+        // this cheaply: by the time it fires, the entity already holds the
+        // new values, and the callback does not receive the previous snapshot.
         if (request.documentType() != null) {
+            recordIfChanged(id, "documentType", customer.getDocumentType(), request.documentType());
             customer.setDocumentType(request.documentType());
         }
 
@@ -88,6 +95,7 @@ public class CustomerService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "A customer with documentNumber '" + request.documentNumber() + "' already exists");
             }
+            recordIfChanged(id, "documentNumber", customer.getDocumentNumber(), request.documentNumber());
             customer.setDocumentNumber(request.documentNumber());
         }
 
@@ -96,9 +104,11 @@ public class CustomerService {
             if (trimmedLegalName.isEmpty()) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "legalName no puede quedar vacío");
             }
+            recordIfChanged(id, "legalName", customer.getLegalName(), trimmedLegalName);
             customer.setLegalName(trimmedLegalName);
         }
         if (request.phone() != null) {
+            recordIfChanged(id, "phone", customer.getPhone(), request.phone());
             customer.setPhone(request.phone());
         }
         if (request.primaryEmail() != null) {
@@ -106,18 +116,23 @@ public class CustomerService {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "primaryEmail no puede ser un string vacío (usa null, o no envíes el campo, para no tocarlo)");
             }
+            recordIfChanged(id, "primaryEmail", customer.getPrimaryEmail(), request.primaryEmail());
             customer.setPrimaryEmail(request.primaryEmail());
         }
         if (request.address() != null) {
+            recordIfChanged(id, "address", customer.getAddress(), request.address());
             customer.setAddress(request.address());
         }
         if (request.district() != null) {
+            recordIfChanged(id, "district", customer.getDistrict(), request.district());
             customer.setDistrict(request.district());
         }
         if (request.originChannel() != null) {
+            recordIfChanged(id, "originChannel", customer.getOriginChannel(), request.originChannel());
             customer.setOriginChannel(request.originChannel());
         }
         if (request.contactData() != null) {
+            recordIfChanged(id, "contactData", customer.getContactData(), request.contactData());
             customer.setContactData(request.contactData());
         }
 
@@ -142,5 +157,18 @@ public class CustomerService {
         customer.setActive(request.active());
         Customer saved = customerRepository.saveAndFlush(customer);
         return CustomerResponse.from(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AuditLogResponse> findAuditLog(Long id) {
+        findById(id); // 404 if the customer does not exist
+        return auditService.findByEntity(AuditService.CUSTOMER_ENTITY, id);
+    }
+
+    private void recordIfChanged(Long customerId, String fieldName, Object oldValue, Object newValue) {
+        if (Objects.equals(oldValue, newValue)) {
+            return;
+        }
+        auditService.record(AuditService.CUSTOMER_ENTITY, customerId, fieldName, oldValue, newValue);
     }
 }

@@ -1,5 +1,6 @@
 package com.innovaq.crm.customers;
 
+import com.innovaq.crm.audit.dto.AuditLogResponse;
 import com.innovaq.crm.customers.dto.ChangeStatusRequest;
 import com.innovaq.crm.customers.dto.CreateCustomerRequest;
 import com.innovaq.crm.customers.dto.CustomerResponse;
@@ -52,5 +53,10 @@ public class CustomerController {
     @PatchMapping("/{id}/status")
     public CustomerResponse changeStatus(@PathVariable Long id, @Valid @RequestBody ChangeStatusRequest request) {
         return customerService.changeStatus(id, request);
+    }
+
+    @GetMapping("/{id}/audit-log")
+    public List<AuditLogResponse> findAuditLog(@PathVariable Long id) {
+        return customerService.findAuditLog(id);
     }
 }
