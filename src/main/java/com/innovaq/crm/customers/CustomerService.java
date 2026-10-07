@@ -162,6 +162,10 @@ public class CustomerService {
             return CustomerResponse.from(customer);
         }
 
+        // Same pattern as update(): record BEFORE mutating, while the entity
+        // still holds the old value. AuditService stringifies booleans as
+        // "true"/"false" and takes changedBy from the authenticated user.
+        recordIfChanged(id, "active", customer.isActive(), request.active());
         customer.setActive(request.active());
         Customer saved = customerRepository.saveAndFlush(customer);
         return CustomerResponse.from(saved);
