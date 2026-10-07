@@ -52,4 +52,10 @@ public class ContractedServiceController {
                                                     @Valid @RequestBody UpdateServiceStatusRequest request) {
         return contractedServiceService.changeStatus(id, request.status());
     }
+
+    /** No body: who takes it is always the authenticated user, never a client-supplied id. */
+    @PatchMapping("/{id}/take")
+    public ContractedServiceResponse take(@PathVariable Long id) {
+        return contractedServiceService.take(id);
+    }
 }

@@ -14,10 +14,18 @@ public record ContractedServiceResponse(
         Instant contractDate,
         LocalDate promisedDate,
         ServiceStatus status,
+        Long takenByUserId,
+        String takenByEmail,
         Instant createdAt,
         Instant updatedAt
 ) {
-    public static ContractedServiceResponse from(ContractedService entity) {
+
+    /**
+     * takenByEmail lives in another module's table (users), so the entity cannot
+     * provide it: the caller (ContractedServiceService) looks it up and passes it
+     * in. It is null exactly when nobody has taken the service.
+     */
+    public static ContractedServiceResponse from(ContractedService entity, String takenByEmail) {
         return new ContractedServiceResponse(
                 entity.getId(),
                 entity.getCustomerId(),
@@ -26,6 +34,8 @@ public record ContractedServiceResponse(
                 entity.getContractDate(),
                 entity.getPromisedDate(),
                 entity.getStatus(),
+                entity.getTakenByUserId(),
+                takenByEmail,
                 entity.getCreatedAt(),
                 entity.getUpdatedAt()
         );

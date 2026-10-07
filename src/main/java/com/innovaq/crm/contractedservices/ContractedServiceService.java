@@ -1,5 +1,6 @@
 package com.innovaq.crm.contractedservices;
 
+import com.innovaq.crm.auth.UserService;
 import com.innovaq.crm.contractedservices.dto.ContractedServiceResponse;
 import com.innovaq.crm.contractedservices.dto.CreateContractedServiceRequest;
 import com.innovaq.crm.customers.CustomerService;
@@ -8,6 +9,7 @@ import com.innovaq.crm.shared.PagedResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -15,11 +17,14 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Year;
+import java.util.Collection;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class ContractedServiceService {
@@ -41,13 +46,16 @@ public class ContractedServiceService {
     private final ContractedServiceRepository contractedServiceRepository;
     private final CustomerService customerService;
     private final BusinessDayCalculator businessDayCalculator;
+    private final UserService userService;
 
     public ContractedServiceService(ContractedServiceRepository contractedServiceRepository,
                                      CustomerService customerService,
-                                     BusinessDayCalculator businessDayCalculator) {
+                                     BusinessDayCalculator businessDayCalculator,
+                                     UserService userService) {
         this.contractedServiceRepository = contractedServiceRepository;
         this.customerService = customerService;
         this.businessDayCalculator = businessDayCalculator;
+        this.userService = userService;
     }
 
     @Transactional
@@ -66,12 +74,22 @@ public class ContractedServiceService {
         );
 
         ContractedService saved = contractedServiceRepository.save(contractedService);
-        return ContractedServiceResponse.from(saved);
+        return toResponse(saved);
     }
 
     @Transactional(readOnly = true)
     public ContractedServiceResponse findById(Long id) {
-        return ContractedServiceResponse.from(findEntityById(id));
+        return toResponse(findEntityById(id));
+    }
+
+    /** Same labels the UI shows, so the 409 message reads naturally to the user. */
+    private static String statusLabel(ServiceStatus status) {
+        return switch (status) {
+            case IN_PROGRESS -> "En proceso";
+            case READY_FOR_DELIVERY -> "Por despachar";
+            case DELIVERED -> "Entregado";
+            case CANCELLED -> "Cancelado";
+        };
     }
 
     @Transactional
@@ -80,23 +98,72 @@ public class ContractedServiceService {
         ServiceStatus currentStatus = contractedService.getStatus();
 
         if (currentStatus == newStatus) {
-            return ContractedServiceResponse.from(contractedService); // idempotent no-op
+            return toResponse(contractedService); // idempotent no-op
         }
 
         if (!ALLOWED_TRANSITIONS.get(currentStatus).contains(newStatus)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Cannot change status from " + currentStatus + " to " + newStatus);
+                    "No se puede cambiar el estado del servicio de \"" + statusLabel(currentStatus)
+                            + "\" a \"" + statusLabel(newStatus) + "\"");
         }
 
         contractedService.setStatus(newStatus);
         ContractedService saved = contractedServiceRepository.saveAndFlush(contractedService);
-        return ContractedServiceResponse.from(saved);
+        return toResponse(saved);
+    }
+
+    /**
+     * The authenticated user takes the service. Not allowed to steal: if
+     * someone else already took it, 409. Taking a service you already took is
+     * a no-op (200), like the other idempotent PATCH endpoints. Works in any
+     * status (no extra rules requested).
+     */
+    @Transactional
+    public ContractedServiceResponse take(Long id) {
+        // Same pattern as dispatchedBy: the JWT filter put the email in the SecurityContext.
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        Long userId = userService.findIdByEmail(email);
+
+        int updated = contractedServiceRepository.takeIfFree(id, userId, Instant.now());
+
+        ContractedService current = findEntityById(id); // 404 if the service doesn't exist
+        if (updated == 0 && !userId.equals(current.getTakenByUserId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This service was already taken by another user");
+        }
+        // If we got here the service is mine, so the taker's email is already
+        // known (it is the authenticated user's): no extra lookup needed.
+        return ContractedServiceResponse.from(current, email);
     }
 
     /** Used internally by the dispatch flow; reuses changeStatus so the transition rule isn't duplicated. */
     @Transactional
     public void markAsDelivered(Long id) {
         changeStatus(id, ServiceStatus.DELIVERED);
+    }
+
+    /** One service -> response. Costs one extra query only when someone has taken it. */
+    private ContractedServiceResponse toResponse(ContractedService service) {
+        return toResponse(service, takerEmails(List.of(service)));
+    }
+
+    /** Many services -> responses with a SINGLE user lookup for the whole list (no N+1). */
+    private List<ContractedServiceResponse> toResponses(List<ContractedService> services) {
+        Map<Long, String> emails = takerEmails(services);
+        return services.stream().map(service -> toResponse(service, emails)).toList();
+    }
+
+    private ContractedServiceResponse toResponse(ContractedService service, Map<Long, String> emailsById) {
+        Long takerId = service.getTakenByUserId();
+        return ContractedServiceResponse.from(service, takerId == null ? null : emailsById.get(takerId));
+    }
+
+    private Map<Long, String> takerEmails(Collection<ContractedService> services) {
+        Set<Long> takerIds = services.stream()
+                .map(ContractedService::getTakenByUserId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        return userService.findEmailsByIds(takerIds); // empty set -> no query at all
     }
 
     private ContractedService findEntityById(Long id) {
@@ -118,7 +185,9 @@ public class ContractedServiceService {
             page = contractedServiceRepository.findAll(pageable);
         }
 
-        return PagedResponse.from(page, ContractedServiceResponse::from);
+        // Look up all takers of this page at once, then map each row with that shared map.
+        Map<Long, String> emails = takerEmails(page.getContent());
+        return PagedResponse.from(page, service -> toResponse(service, emails));
     }
 
     /** Builds e.g. "SRV-2026-001": prefix + current year + zero-padded count of services created this year. */
@@ -132,12 +201,9 @@ public class ContractedServiceService {
     @Transactional(readOnly = true)
     public List<ContractedServiceResponse> findAtRisk() {
         LocalDate horizon = businessDayCalculator.calculateDueDate(LocalDate.now(), AT_RISK_BUSINESS_DAYS);
-        return contractedServiceRepository.findByStatusInAndPromisedDateLessThanEqual(
-                        EnumSet.of(ServiceStatus.IN_PROGRESS, ServiceStatus.READY_FOR_DELIVERY),
-                        horizon)
-                .stream()
-                .map(ContractedServiceResponse::from)
-                .toList();
+        return toResponses(contractedServiceRepository.findByStatusInAndPromisedDateLessThanEqual(
+                EnumSet.of(ServiceStatus.IN_PROGRESS, ServiceStatus.READY_FOR_DELIVERY),
+                horizon));
     }
 
     @Transactional(readOnly = true)

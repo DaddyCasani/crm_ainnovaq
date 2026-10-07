@@ -56,6 +56,14 @@ public class ContractedService {
     @Column(name = "status", nullable = false, length = 25)
     private ServiceStatus status;
 
+    /**
+     * Id of the user who took this service, or null if nobody has. Kept as a
+     * plain Long (not a JPA relation to User) so this module does not import
+     * classes from the auth module; the database FK still guarantees integrity.
+     */
+    @Column(name = "taken_by_user_id")
+    private Long takenByUserId;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     @Setter(AccessLevel.NONE)
