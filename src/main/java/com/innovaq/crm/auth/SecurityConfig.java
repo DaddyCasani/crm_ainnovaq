@@ -3,6 +3,7 @@ package com.innovaq.crm.auth;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -17,15 +18,17 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.util.List;
 
 /**
- * Every endpoint requires a valid JWT except /auth/login. No per-role rules
- * yet (ADMIN and EMPLOYEE can both do everything once logged in) -- that's
- * deliberately deferred, see the note in AuthController. No
+ * Every endpoint requires a valid JWT except /auth/login. Per-role rules are
+ * declared on the endpoints themselves with @PreAuthorize (enabled by
+ * @EnableMethodSecurity); endpoints without it are open to any logged-in user. No
  * AuthenticationManager/DaoAuthenticationProvider here: AuthService checks
  * the password directly with PasswordEncoder.matches, which is simpler than
  * wiring Spring Security's full authentication flow for just a login endpoint.
  */
 @Configuration
 @EnableWebSecurity
+// Without this, @PreAuthorize on controller methods is silently ignored.
+@EnableMethodSecurity
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;

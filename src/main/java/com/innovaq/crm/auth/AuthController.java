@@ -24,9 +24,7 @@ public class AuthController {
 
     /**
      * Only public endpoint in the whole API (see SecurityConfig). No
-     * self-registration: users are created manually for now. No per-role
-     * (ADMIN vs EMPLOYEE) authorization yet -- any logged-in user can call
-     * every endpoint; that's intentionally deferred and documented here.
+     * self-registration: users are created by an ADMIN via POST /users.
      */
     @PostMapping("/login")
     @SecurityRequirements
