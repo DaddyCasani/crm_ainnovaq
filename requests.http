@@ -853,4 +853,347 @@ GET {{baseUrl}}/customers/at-risk
 Authorization: Bearer {{login.response.body.$.token}}
 
 
+### =========================================================
+### 16. /users - gestion de usuarios (solo ADMIN crea y da de baja)
+###     Requiere que 0.1 (login como ADMIN) haya corrido antes.
+###     Corre de arriba abajo: cada paso usa la respuesta del anterior.
+###     Re-ejecutable: el email del usuario nuevo lleva {{$timestamp}}.
+### =========================================================
 
+### 16.1 ADMIN crea un EMPLOYEE -> 201 Created
+###     password de exactamente 6 caracteres (el minimo permitido).
+###     La respuesta NO trae password ni hash: solo id, email, role, active, createdAt.
+# @name createEmployee
+POST {{baseUrl}}/users
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "email": "emp-{{$timestamp}}@innovaq.com",
+  "password": "123456",
+  "role": "EMPLOYEE"
+}
+
+### 16.2 Error: el mismo email otra vez -> 409 Conflict
+POST {{baseUrl}}/users
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "email": "{{createEmployee.response.body.$.email}}",
+  "password": "123456",
+  "role": "EMPLOYEE"
+}
+
+### 16.3 Error: validacion -> 400 (email invalido, password de 5 caracteres, sin role)
+###     El mensaje lista los 3 errores juntos.
+POST {{baseUrl}}/users
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "email": "no-es-un-email",
+  "password": "12345"
+}
+
+### 16.4 El EMPLOYEE recien creado inicia sesion -> 200 + token
+# @name loginEmployee
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{createEmployee.response.body.$.email}}",
+  "password": "123456"
+}
+
+### 16.5 Error: logueado como EMPLOYEE, intentar crear usuario -> 403 Forbidden
+###     Confirma que el rol SI se respeta (primer endpoint con restriccion real por rol).
+POST {{baseUrl}}/users
+Authorization: Bearer {{loginEmployee.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "email": "intruso-{{$timestamp}}@innovaq.com",
+  "password": "123456",
+  "role": "ADMIN"
+}
+
+### 16.6 Error: sin token -> 401 Unauthorized (no es lo mismo que 403: aqui ni siquiera hay identidad)
+POST {{baseUrl}}/users
+Content-Type: application/json
+
+{
+  "email": "x@innovaq.com",
+  "password": "123456",
+  "role": "EMPLOYEE"
+}
+
+### 16.7 GET /users sin filtro (paginado, ordenado por id) -> 200
+###     Hoy listar esta abierto a cualquier usuario logueado, no solo ADMIN.
+GET {{baseUrl}}/users
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 16.8 Buscar por email parcial: ?search=emp- -> los usuarios cuyo email contiene "emp-"
+GET {{baseUrl}}/users?search=emp-
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 16.9 La busqueda ignora mayusculas: ?search=EMP- -> mismo resultado que 16.8
+GET {{baseUrl}}/users?search=EMP-
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 16.10 Busqueda + paginacion: ?search=emp-&size=1&page=0 -> 1 usuario, totalPages = total de coincidencias
+GET {{baseUrl}}/users?search=emp-&size=1&page=0
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 16.11 Sin coincidencias: ?search=zzzz -> 200 con content vacio (no 404)
+GET {{baseUrl}}/users?search=zzzz
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 16.12 Un % o _ en search se busca como texto literal, no como comodin -> 0 resultados
+GET {{baseUrl}}/users?search=%25
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 16.13 Antes de la baja: el EMPLOYEE usa su token normalmente -> 200
+GET {{baseUrl}}/customers
+Authorization: Bearer {{loginEmployee.response.body.$.token}}
+
+### 16.14 ADMIN da de baja al EMPLOYEE -> 200, active = false (nunca DELETE: su historial queda)
+PATCH {{baseUrl}}/users/{{createEmployee.response.body.$.id}}/status
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "active": false
+}
+
+### 16.15 Con el MISMO token (aun sin expirar), el EMPLOYEE ya no entra -> 401 inmediato
+GET {{baseUrl}}/customers
+Authorization: Bearer {{loginEmployee.response.body.$.token}}
+
+### 16.16 Tampoco puede iniciar sesion de nuevo -> 401 (mismo mensaje generico de siempre)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{createEmployee.response.body.$.email}}",
+  "password": "123456"
+}
+
+### 16.17 Dar de baja a quien ya esta de baja -> 200 sin error (idempotente)
+PATCH {{baseUrl}}/users/{{createEmployee.response.body.$.id}}/status
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "active": false
+}
+
+### 16.18 ADMIN reactiva al EMPLOYEE -> 200, active = true
+PATCH {{baseUrl}}/users/{{createEmployee.response.body.$.id}}/status
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "active": true
+}
+
+### 16.19 Reactivado: el mismo token de antes vuelve a funcionar -> 200
+###     (el token no se revoca, solo se rechaza mientras el usuario esta inactivo)
+GET {{baseUrl}}/customers
+Authorization: Bearer {{loginEmployee.response.body.$.token}}
+
+### 16.20 Error: logueado como EMPLOYEE, intentar dar de baja a alguien -> 403
+PATCH {{baseUrl}}/users/{{createEmployee.response.body.$.id}}/status
+Authorization: Bearer {{loginEmployee.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "active": false
+}
+
+### 16.21 (preparacion) Buscar al propio ADMIN para obtener su id
+# @name findAdmin
+GET {{baseUrl}}/users?search=admin@innovaq.com
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 16.22 Error: el ADMIN intenta desactivarse a si mismo -> 409 Conflict
+###     Evita quedarse sin nadie que pueda administrar usuarios.
+PATCH {{baseUrl}}/users/{{findAdmin.response.body.$.content[0].id}}/status
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "active": false
+}
+
+### 16.23 Error: usuario inexistente -> 404 Not Found
+PATCH {{baseUrl}}/users/999999/status
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "active": false
+}
+
+### 16.24 Error: body sin "active" -> 400 Bad Request
+PATCH {{baseUrl}}/users/{{createEmployee.response.body.$.id}}/status
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{}
+
+### 16.25 [DEUDA TECNICA CONOCIDA] role invalido -> hoy responde 500; lo correcto seria 400.
+###      No es solo de /users: /customers con un enum invalido hace lo mismo.
+###      Igual con ids no numericos (/users/abc/status). Falta un handler en GlobalExceptionHandler.
+POST {{baseUrl}}/users
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "email": "rol-malo-{{$timestamp}}@innovaq.com",
+  "password": "123456",
+  "role": "SUPERUSER"
+}
+
+
+### =========================================================
+### 17. PATCH /services/{id}/take - "tomar" un servicio
+###     Requiere que 0.1 (login como ADMIN) haya corrido antes.
+###     Autosuficiente: crea su propio EMPLOYEE y sus propios servicios en
+###     cada corrida, asi no depende de servicios ya tomados ni de la seccion 16.
+###     Regla elegida: si otro ya lo tomo -> 409 (no se puede "robar").
+###     Tomar de nuevo un servicio que ya es tuyo -> 200 sin cambios.
+### =========================================================
+
+### 17.1 (preparacion) ADMIN crea un EMPLOYEE para esta seccion -> 201
+# @name takerEmployee
+POST {{baseUrl}}/users
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "email": "taker-{{$timestamp}}@innovaq.com",
+  "password": "123456",
+  "role": "EMPLOYEE"
+}
+
+### 17.2 (preparacion) El EMPLOYEE inicia sesion -> 200 + token
+# @name loginTaker
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{takerEmployee.response.body.$.email}}",
+  "password": "123456"
+}
+
+### 17.3 (preparacion) Crear un servicio libre -> 201
+###      takenByUserId y takenByEmail vienen en null: nadie lo ha tomado.
+# @name freeService
+POST {{baseUrl}}/services
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "customerId": 2,
+  "serviceName": "Prueba de take: servicio libre",
+  "businessDaysToComplete": 5
+}
+
+### 17.4 GET del servicio libre -> 200, takenByUserId = null y takenByEmail = null
+GET {{baseUrl}}/services/{{freeService.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 17.5 ADMIN toma el servicio libre -> 200
+###      takenByUserId = id del ADMIN, takenByEmail = admin@innovaq.com
+###      (el id sale del token via SecurityContextHolder; el body va vacio a proposito:
+###       nadie puede tomar un servicio "a nombre de otro")
+PATCH {{baseUrl}}/services/{{freeService.response.body.$.id}}/take
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 17.6 Error: el EMPLOYEE intenta tomar el MISMO servicio -> 409 Conflict
+###      "This service was already taken by another user"
+PATCH {{baseUrl}}/services/{{freeService.response.body.$.id}}/take
+Authorization: Bearer {{loginTaker.response.body.$.token}}
+
+### 17.7 El ADMIN vuelve a tomar su propio servicio -> 200 (idempotente, no es error)
+PATCH {{baseUrl}}/services/{{freeService.response.body.$.id}}/take
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 17.8 El 409 de 17.6 no cambio nada: el servicio sigue siendo del ADMIN
+GET {{baseUrl}}/services/{{freeService.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 17.9 El listado tambien trae takenByEmail (1 sola consulta de usuarios por pagina)
+###      Filtra por customerId=2 para ver aqui los servicios tomados y los libres.
+GET {{baseUrl}}/services?customerId=2&size=100
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 17.10 (preparacion) Otro servicio libre, para que lo tome el EMPLOYEE -> 201
+# @name secondService
+POST {{baseUrl}}/services
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "customerId": 2,
+  "serviceName": "Prueba de take: lo toma el EMPLOYEE",
+  "businessDaysToComplete": 5
+}
+
+### 17.11 El EMPLOYEE toma el segundo servicio -> 200, takenByEmail = el email del EMPLOYEE
+###       (un EMPLOYEE SI puede tomar: este endpoint no esta restringido por rol)
+PATCH {{baseUrl}}/services/{{secondService.response.body.$.id}}/take
+Authorization: Bearer {{loginTaker.response.body.$.token}}
+
+### 17.12 Ahora el ADMIN intenta tomar el servicio del EMPLOYEE -> 409 (tampoco puede robar)
+PATCH {{baseUrl}}/services/{{secondService.response.body.$.id}}/take
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 17.13 Cambiar de estado un servicio tomado conserva quien lo tomo
+###       (IN_PROGRESS -> READY_FOR_DELIVERY; la respuesta sigue trayendo takenByEmail)
+PATCH {{baseUrl}}/services/{{freeService.response.body.$.id}}/status
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "status": "READY_FOR_DELIVERY"
+}
+
+### 17.14 (preparacion) Un tercer servicio, que se CANCELA (estado terminal) -> 201
+# @name cancelledService
+POST {{baseUrl}}/services
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "customerId": 2,
+  "serviceName": "Prueba de take: servicio que se cancela",
+  "businessDaysToComplete": 5
+}
+
+### 17.15 (preparacion) Cancelarlo -> 200, status = CANCELLED
+PATCH {{baseUrl}}/services/{{cancelledService.response.body.$.id}}/status
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "status": "CANCELLED"
+}
+
+### 17.16 Tomar funciona en CUALQUIER estado, incluso CANCELLED -> 200
+###       (decision de hoy: sin validaciones extra; ver deuda tecnica en el resumen)
+PATCH {{baseUrl}}/services/{{cancelledService.response.body.$.id}}/take
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 17.17 Error: servicio inexistente -> 404 Not Found
+PATCH {{baseUrl}}/services/999999/take
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 17.18 Error: sin token -> 401 Unauthorized
+PATCH {{baseUrl}}/services/{{freeService.response.body.$.id}}/take
+
+### 17.19 [DEUDA TECNICA CONOCIDA] Soltar o reasignar un servicio NO existe todavia.
+###       Si quien lo tomo se da de baja, el servicio queda tomado para siempre
+###       (solo se corrige en la BD). Y las tomas no quedan en audit_log.
+###       Aqui no hay request: es un recordatorio de lo que falta construir.
