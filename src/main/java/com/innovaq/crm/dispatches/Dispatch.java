@@ -75,6 +75,15 @@ public class Dispatch {
     private LocalDate responseDeadlineDate;
 
     /**
+     * Moment the external entity's response was registered; null = still waiting.
+     * Written ONLY by the atomic UPDATE in DispatchRepository (first registration wins),
+     * never through this entity, so there is deliberately no setter.
+     */
+    @Column(name = "response_received_at", insertable = false, updatable = false)
+    @Setter(AccessLevel.NONE)
+    private Instant responseReceivedAt;
+
+    /**
      * Unguessable token used in the public link /r/{token} that goes in the email.
      * Generated once in the constructor and never changed afterwards.
      */

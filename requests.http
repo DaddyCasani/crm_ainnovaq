@@ -1711,3 +1711,142 @@ Content-Type: application/json
 ### 20.15 Error: /dispatches/at-risk sin token -> 401 Unauthorized
 GET {{baseUrl}}/dispatches/at-risk
 
+
+### =========================================================
+### 21. PATCH /dispatches/{id}/response-received: registrar que la entidad externa respondio
+###     Requiere que 0.1 (login como ADMIN) haya corrido antes.
+###     Autosuficiente: cada corrida crea sus propios servicios y despachos.
+###     Reglas: solo cuenta la PRIMERA vez (repetir = 200 sin cambios); un despacho SIN plazo
+###     externo no se puede marcar (409); al marcarlo sale de GET /dispatches/at-risk.
+### =========================================================
+
+### 21.1 (preparacion) Servicio CON plazo externo -> 201
+# @name p4ServiceWith
+POST {{baseUrl}}/services
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "customerId": 2,
+  "serviceName": "Prueba Dia 22: respuesta externa CON plazo",
+  "businessDaysToComplete": 5
+}
+
+### 21.2 (preparacion) Entregable -> 201
+# @name p4DeliverableWith
+POST {{baseUrl}}/services/{{p4ServiceWith.response.body.$.id}}/deliverables
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "type": "MUNICIPAL_LICENSE",
+  "fileName": "licencia_municipal.pdf",
+  "fileUrl": "https://drive.google.com/file/d/dia22-licencia"
+}
+
+### 21.3 (preparacion) Servicio a READY_FOR_DELIVERY -> 200
+PATCH {{baseUrl}}/services/{{p4ServiceWith.response.body.$.id}}/status
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "status": "READY_FOR_DELIVERY"
+}
+
+### 21.4 DESPACHAR a la municipalidad con plazo de 10 dias habiles -> 201, responseReceivedAt = null
+# @name p4DispatchWith
+POST {{baseUrl}}/services/{{p4ServiceWith.response.body.$.id}}/dispatch
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "recipientEmail": "mesa.partes@municipalidad.pe",
+  "driveFolderUrl": "https://drive.google.com/drive/folders/dia22-licencia",
+  "deliverableIds": [
+    {{p4DeliverableWith.response.body.$.id}}
+  ],
+  "responseDeadlineDays": 10
+}
+
+### 21.5 (preparacion) Servicio SIN plazo externo -> 201
+# @name p4ServiceWithout
+POST {{baseUrl}}/services
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "customerId": 2,
+  "serviceName": "Prueba Dia 22: respuesta externa SIN plazo",
+  "businessDaysToComplete": 5
+}
+
+### 21.6 (preparacion) Entregable -> 201
+# @name p4DeliverableWithout
+POST {{baseUrl}}/services/{{p4ServiceWithout.response.body.$.id}}/deliverables
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "type": "CAD_PLAN",
+  "fileName": "plano_final.dwg",
+  "fileUrl": "https://drive.google.com/file/d/dia22-plano-final"
+}
+
+### 21.7 (preparacion) Servicio a READY_FOR_DELIVERY -> 200
+PATCH {{baseUrl}}/services/{{p4ServiceWithout.response.body.$.id}}/status
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "status": "READY_FOR_DELIVERY"
+}
+
+### 21.8 DESPACHAR SIN plazo externo -> 201
+# @name p4DispatchWithout
+POST {{baseUrl}}/services/{{p4ServiceWithout.response.body.$.id}}/dispatch
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "recipientEmail": "cliente@prueba.com",
+  "deliverableIds": [
+    {{p4DeliverableWithout.response.body.$.id}}
+  ]
+}
+
+### 21.9 Simular el paso del tiempo para el despacho CON plazo. Este GET solo confirma el estado actual.
+###      DESPUES de enviarlo, ejecuta en una terminal (cambia 123 por el id del despacho CON plazo):
+###        docker exec crm-postgres psql -U crm_user -d crm -c "UPDATE dispatches SET response_deadline_date = CURRENT_DATE - 3 WHERE id = 123"
+GET {{baseUrl}}/services/{{p4ServiceWith.response.body.$.id}}/dispatches
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 21.10 El despacho CON plazo (vencido) aparece en at-risk -> 200
+GET {{baseUrl}}/dispatches/at-risk
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 21.11 REGISTRAR la respuesta de la municipalidad -> 200, responseReceivedAt con fecha
+PATCH {{baseUrl}}/dispatches/{{p4DispatchWith.response.body.$.id}}/response-received
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 21.12 Ya no aparece en at-risk (nada esta en riesgo: ya respondieron) -> 200
+GET {{baseUrl}}/dispatches/at-risk
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 21.13 Marcarlo OTRA VEZ -> 200 y responseReceivedAt IGUAL al de 21.11 (solo cuenta la primera vez)
+PATCH {{baseUrl}}/dispatches/{{p4DispatchWith.response.body.$.id}}/response-received
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 21.14 El listado del servicio tambien trae responseReceivedAt -> 200
+GET {{baseUrl}}/services/{{p4ServiceWith.response.body.$.id}}/dispatches
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 21.15 Error: despacho SIN plazo externo no se puede marcar -> 409 Conflict
+PATCH {{baseUrl}}/dispatches/{{p4DispatchWithout.response.body.$.id}}/response-received
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 21.16 Error: despacho inexistente -> 404 Not Found
+PATCH {{baseUrl}}/dispatches/999999/response-received
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 21.17 Error: sin token -> 401 Unauthorized
+PATCH {{baseUrl}}/dispatches/{{p4DispatchWith.response.body.$.id}}/response-received

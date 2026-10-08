@@ -17,7 +17,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -29,6 +31,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Deterministic tests for the external response deadline (responseDeadlineDate) and
@@ -123,6 +126,40 @@ class DispatchResponseDeadlineTests {
         // ...one business day after the horizon (Mon 12 Oct) is not.
         setDeadline(withDeadline.id(), LocalDate.of(2026, 10, 12));
         assertThat(atRiskIds()).doesNotContain(withDeadline.id());
+    }
+
+    @Test
+    void registeringTheResponseTakesTheDispatchOutOfAtRiskAndKeepsTheFirstMoment() throws InterruptedException {
+        DispatchResponse dispatch = dispatchWithDays(15);
+        setDeadline(dispatch.id(), LocalDate.of(2026, 10, 1)); // overdue -> at risk
+        assertThat(atRiskIds()).contains(dispatch.id());
+        assertThat(dispatch.responseReceivedAt()).isNull();
+
+        DispatchResponse first = dispatchService.markResponseReceived(dispatch.id());
+
+        assertThat(first.responseReceivedAt()).isNotNull();
+        assertThat(atRiskIds()).doesNotContain(dispatch.id());
+
+        // Marking it again is a no-op: same response, the ORIGINAL moment is kept.
+        Thread.sleep(20);
+        DispatchResponse second = dispatchService.markResponseReceived(dispatch.id());
+        assertThat(second.responseReceivedAt()).isEqualTo(first.responseReceivedAt());
+    }
+
+    @Test
+    void dispatchWithoutExternalDeadlineCannotBeMarkedAsAnswered() {
+        DispatchResponse withoutDeadline = dispatchWithDays(null);
+
+        assertThatThrownBy(() -> dispatchService.markResponseReceived(withoutDeadline.id()))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+    }
+
+    @Test
+    void markingAnUnknownDispatchGivesNotFound() {
+        assertThatThrownBy(() -> dispatchService.markResponseReceived(999_999_999L))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
     }
 
     private DispatchResponse dispatchWithDays(Integer responseDeadlineDays) {

@@ -130,6 +130,30 @@ public class DispatchService {
     }
 
     /**
+     * Registers that the external entity (SUNARP, municipality...) answered this dispatch.
+     * Only the FIRST registration counts: marking it again changes nothing and returns the
+     * dispatch as it was (idempotent 200). A dispatch with no external deadline has nothing
+     * to be answered, so it cannot be marked.
+     */
+    @Transactional
+    public DispatchResponse markResponseReceived(Long id) {
+        Dispatch existing = dispatchRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "No dispatch found with id " + id));
+
+        if (existing.getResponseDeadlineDate() == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Este despacho no tiene plazo de respuesta externo, no hay respuesta que registrar");
+        }
+
+        // Returns 0 when it was already registered: fine, we just return the stored state.
+        dispatchRepository.markResponseReceived(id, Instant.now());
+
+        // The bulk UPDATE cleared the persistence context, so this reads the fresh row.
+        return DispatchResponse.from(dispatchRepository.findById(id).orElseThrow());
+    }
+
+    /**
      * Dispatches waiting on an external entity whose response deadline is overdue or on/before
      * the given horizon. The horizon is chosen by the caller (AlertsService) so all alerts share
      * one definition of "at risk".

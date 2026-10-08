@@ -7,16 +7,17 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+// No class-level @RequestMapping: the routes live under two different roots
+// (/services/{serviceId}/... and /dispatches/{id}/...), so each method declares its full path.
 @RestController
-@RequestMapping("/services/{serviceId}")
 @Tag(name = "Dispatches")
 public class DispatchController {
 
@@ -26,15 +27,21 @@ public class DispatchController {
         this.dispatchService = dispatchService;
     }
 
-    @PostMapping("/dispatch")
+    @PostMapping("/services/{serviceId}/dispatch")
     public ResponseEntity<DispatchResponse> dispatch(@PathVariable Long serviceId,
                                                        @Valid @RequestBody CreateDispatchRequest request) {
         DispatchResponse response = dispatchService.dispatch(serviceId, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    @GetMapping("/dispatches")
+    @GetMapping("/services/{serviceId}/dispatches")
     public List<DispatchResponse> findByServiceId(@PathVariable Long serviceId) {
         return dispatchService.findByServiceId(serviceId);
+    }
+
+    /** Registers that the external entity answered. No body: the server sets the moment. */
+    @PatchMapping("/dispatches/{id}/response-received")
+    public DispatchResponse markResponseReceived(@PathVariable Long id) {
+        return dispatchService.markResponseReceived(id);
     }
 }

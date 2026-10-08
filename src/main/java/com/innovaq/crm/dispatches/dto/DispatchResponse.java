@@ -21,7 +21,9 @@ public record DispatchResponse(
         /** First time the client opened the email's tracking link; null = not seen yet. */
         Instant firstAccessedAt,
         /** Deadline for the external entity (SUNARP, municipality...) to answer; null = not applicable. */
-        LocalDate responseDeadlineDate
+        LocalDate responseDeadlineDate,
+        /** When the external entity's response was registered; null = still waiting (or not applicable). */
+        Instant responseReceivedAt
 ) {
     public static DispatchResponse from(Dispatch entity) {
         return new DispatchResponse(
@@ -35,7 +37,8 @@ public record DispatchResponse(
                 entity.getDispatchedBy(),
                 entity.getDispatchedAt(),
                 entity.getFirstAccessedAt(),
-                entity.getResponseDeadlineDate()
+                entity.getResponseDeadlineDate(),
+                entity.getResponseReceivedAt()
         );
     }
 }
