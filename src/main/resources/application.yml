@@ -36,6 +36,10 @@ spring:
       include-binding-errors: always
 
 app:
+  # Time zone of the business: decides what "today" means for deadlines and alerts
+  # (see shared/TimeConfig). A business rule, not a secret, so it has a default.
+  timezone: ${APP_TIMEZONE:America/Lima}
+
   # Public base URL (no trailing path) used to build the tracking links sent in
   # dispatch emails: {public-base-url}/r/{token}. No default on purpose: if it is
   # missing in production the app fails to start instead of emailing localhost links.

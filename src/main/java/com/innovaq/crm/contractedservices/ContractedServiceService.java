@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Year;
@@ -47,15 +48,18 @@ public class ContractedServiceService {
     private final CustomerService customerService;
     private final BusinessDayCalculator businessDayCalculator;
     private final UserService userService;
+    private final Clock clock;
 
     public ContractedServiceService(ContractedServiceRepository contractedServiceRepository,
                                      CustomerService customerService,
                                      BusinessDayCalculator businessDayCalculator,
-                                     UserService userService) {
+                                     UserService userService,
+                                     Clock clock) {
         this.contractedServiceRepository = contractedServiceRepository;
         this.customerService = customerService;
         this.businessDayCalculator = businessDayCalculator;
         this.userService = userService;
+        this.clock = clock;
     }
 
     @Transactional
@@ -64,7 +68,7 @@ public class ContractedServiceService {
 
         String code = generateNextCode();
         LocalDate promisedDate = businessDayCalculator.calculateDueDate(
-                LocalDate.now(), request.businessDaysToComplete());
+                LocalDate.now(clock), request.businessDaysToComplete());
 
         ContractedService contractedService = new ContractedService(
                 request.customerId(),
@@ -192,7 +196,7 @@ public class ContractedServiceService {
 
     /** Builds e.g. "SRV-2026-001": prefix + current year + zero-padded count of services created this year. */
     private String generateNextCode() {
-        String prefix = "SRV-" + Year.now() + "-";
+        String prefix = "SRV-" + Year.now(clock) + "-";
         long countThisYear = contractedServiceRepository.countByCodeStartingWith(prefix);
         long nextNumber = countThisYear + 1;
         return prefix + String.format("%03d", nextNumber);
@@ -200,7 +204,7 @@ public class ContractedServiceService {
 
     @Transactional(readOnly = true)
     public List<ContractedServiceResponse> findAtRisk() {
-        LocalDate horizon = businessDayCalculator.calculateDueDate(LocalDate.now(), AT_RISK_BUSINESS_DAYS);
+        LocalDate horizon = businessDayCalculator.calculateDueDate(LocalDate.now(clock), AT_RISK_BUSINESS_DAYS);
         return toResponses(contractedServiceRepository.findByStatusInAndPromisedDateLessThanEqual(
                 EnumSet.of(ServiceStatus.IN_PROGRESS, ServiceStatus.READY_FOR_DELIVERY),
                 horizon));
