@@ -8,6 +8,9 @@ import com.innovaq.crm.deliverables.dto.DeliverableResponse;
 import com.innovaq.crm.dispatches.dto.CreateDispatchRequest;
 import com.innovaq.crm.dispatches.dto.DispatchResponse;
 import com.innovaq.crm.holidays.BusinessDayCalculator;
+import com.innovaq.crm.shared.PagedResponse;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -127,6 +130,27 @@ public class DispatchService {
                 .stream()
                 .map(DispatchResponse::from)
                 .toList();
+    }
+
+    /**
+     * Dispatches of ALL services, optionally only those of one customer. A dispatch only knows its
+     * serviceId, so the customer filter asks the contractedservices module (through its public
+     * service, never its repository) for that customer's service ids first. A customer with no
+     * services, or an unknown one, gives an empty page (no 404), like GET /services?customerId=.
+     */
+    @Transactional(readOnly = true)
+    public PagedResponse<DispatchResponse> findAll(Long customerId, Pageable pageable) {
+        Page<Dispatch> page;
+        if (customerId == null) {
+            page = dispatchRepository.findAll(pageable);
+        } else {
+            List<Long> serviceIds = contractedServiceService.findIdsByCustomerId(customerId);
+            // Skip the query when there is nothing to match: an empty IN () is pointless work.
+            page = serviceIds.isEmpty()
+                    ? Page.empty(pageable)
+                    : dispatchRepository.findByServiceIdIn(serviceIds, pageable);
+        }
+        return PagedResponse.from(page, DispatchResponse::from);
     }
 
     /**

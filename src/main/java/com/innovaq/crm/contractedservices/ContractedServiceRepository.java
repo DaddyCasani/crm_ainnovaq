@@ -40,6 +40,9 @@ public interface ContractedServiceRepository extends JpaRepository<ContractedSer
             + "where s.id = :id and s.takenByUserId is null")
     int takeIfFree(@Param("id") Long id, @Param("userId") Long userId, @Param("now") Instant now);
 
+    @Query("select s.id from ContractedService s where s.customerId = :customerId")
+    List<Long> findIdsByCustomerId(@Param("customerId") Long customerId);
+
     @Query("select distinct s.customerId from ContractedService s where s.contractDate >= :since")
     Set<Long> findDistinctCustomerIdsContractedSince(@Param("since") Instant since);
 }

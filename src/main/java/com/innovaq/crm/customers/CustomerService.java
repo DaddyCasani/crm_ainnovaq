@@ -15,8 +15,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Service
 public class CustomerService {
@@ -169,6 +172,20 @@ public class CustomerService {
         customer.setActive(request.active());
         Customer saved = customerRepository.saveAndFlush(customer);
         return CustomerResponse.from(saved);
+    }
+
+    /**
+     * Public API for other modules: id -> legal name for a whole batch in ONE query
+     * (WHERE id IN (...)), so a page of 20 deliverables needs 1 lookup, not 20.
+     * Unknown ids are simply absent from the map.
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, String> findLegalNamesByIds(Collection<Long> ids) {
+        if (ids.isEmpty()) {
+            return Map.of(); // skip the query: "IN ()" has nothing to look for
+        }
+        return customerRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(Customer::getId, Customer::getLegalName));
     }
 
     @Transactional(readOnly = true)

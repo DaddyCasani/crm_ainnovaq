@@ -1,5 +1,7 @@
 package com.innovaq.crm.dispatches;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -7,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -16,6 +19,9 @@ public interface DispatchRepository extends JpaRepository<Dispatch, Long> {
     List<Dispatch> findByServiceIdOrderByDispatchedAtDesc(Long serviceId);
 
     Optional<Dispatch> findByTrackingToken(UUID trackingToken);
+
+    /** Backs GET /dispatches?customerId=: every dispatch of any of the given services, paginated. */
+    Page<Dispatch> findByServiceIdIn(Collection<Long> serviceIds, Pageable pageable);
 
     /**
      * Dispatches STILL WAITING for the external entity whose response deadline is overdue or

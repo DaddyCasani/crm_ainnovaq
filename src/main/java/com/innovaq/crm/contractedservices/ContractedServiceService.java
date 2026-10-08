@@ -3,6 +3,7 @@ package com.innovaq.crm.contractedservices;
 import com.innovaq.crm.auth.UserService;
 import com.innovaq.crm.contractedservices.dto.ContractedServiceResponse;
 import com.innovaq.crm.contractedservices.dto.CreateContractedServiceRequest;
+import com.innovaq.crm.contractedservices.dto.ServiceReference;
 import com.innovaq.crm.customers.CustomerService;
 import com.innovaq.crm.holidays.BusinessDayCalculator;
 import com.innovaq.crm.shared.PagedResponse;
@@ -207,6 +208,32 @@ public class ContractedServiceService {
         return toResponses(contractedServiceRepository.findByStatusInAndPromisedDateLessThanEqual(
                 EnumSet.of(ServiceStatus.IN_PROGRESS, ServiceStatus.READY_FOR_DELIVERY),
                 horizon));
+    }
+
+    /**
+     * Public API for other modules (dispatches): the ids of every service of a customer, so they
+     * can filter their own tables by customer without touching this module's repository.
+     * An unknown customer simply has no services (empty list, no 404), like GET /services?customerId=.
+     */
+    @Transactional(readOnly = true)
+    public List<Long> findIdsByCustomerId(Long customerId) {
+        return contractedServiceRepository.findIdsByCustomerId(customerId);
+    }
+
+    /**
+     * Public API for other modules (deliverables): id -> {code, customerId} for a whole batch in
+     * ONE query (WHERE id IN (...)), so a page of 20 deliverables needs 1 lookup, not 20.
+     * Unknown ids are simply absent from the map.
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, ServiceReference> findReferencesByIds(Collection<Long> ids) {
+        if (ids.isEmpty()) {
+            return Map.of(); // skip the query: "IN ()" has nothing to look for
+        }
+        return contractedServiceRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(
+                        ContractedService::getId,
+                        service -> new ServiceReference(service.getId(), service.getCustomerId(), service.getCode())));
     }
 
     @Transactional(readOnly = true)

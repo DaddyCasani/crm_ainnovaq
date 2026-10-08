@@ -1,10 +1,15 @@
 package com.innovaq.crm.deliverables;
 
 import com.innovaq.crm.deliverables.dto.CreateDeliverableRequest;
+import com.innovaq.crm.deliverables.dto.DeliverableListItemResponse;
 import com.innovaq.crm.deliverables.dto.DeliverableResponse;
 import com.innovaq.crm.deliverables.dto.UpdateDeliverableStatusRequest;
+import com.innovaq.crm.shared.PagedResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.SortDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,6 +17,7 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -42,6 +48,20 @@ public class DeliverableController {
     @GetMapping("/services/{serviceId}/deliverables")
     public List<DeliverableResponse> findByServiceId(@PathVariable Long serviceId) {
         return deliverableService.findByServiceId(serviceId);
+    }
+
+    /**
+     * Every deliverable of every service, newest first, optionally one status (?status=). Feeds
+     * the pipeline board: one call per column, each with its own totalElements for the counter.
+     */
+    @GetMapping("/deliverables")
+    public PagedResponse<DeliverableListItemResponse> findAll(
+            @RequestParam(required = false) DeliverableStatus status,
+            @SortDefault.SortDefaults({
+                    @SortDefault(sort = "uploadedAt", direction = Sort.Direction.DESC),
+                    @SortDefault(sort = "id", direction = Sort.Direction.DESC)
+            }) Pageable pageable) {
+        return deliverableService.findAll(status, pageable);
     }
 
     @PatchMapping("/deliverables/{id}/status")

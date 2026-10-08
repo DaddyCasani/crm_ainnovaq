@@ -1,8 +1,14 @@
 package com.innovaq.crm.deliverables;
 
 import com.innovaq.crm.contractedservices.ContractedServiceService;
+import com.innovaq.crm.contractedservices.dto.ServiceReference;
+import com.innovaq.crm.customers.CustomerService;
 import com.innovaq.crm.deliverables.dto.CreateDeliverableRequest;
+import com.innovaq.crm.deliverables.dto.DeliverableListItemResponse;
 import com.innovaq.crm.deliverables.dto.DeliverableResponse;
+import com.innovaq.crm.shared.PagedResponse;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,6 +19,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class DeliverableService {
@@ -32,11 +39,46 @@ public class DeliverableService {
 
     private final DeliverableRepository deliverableRepository;
     private final ContractedServiceService contractedServiceService;
+    private final CustomerService customerService;
 
     public DeliverableService(DeliverableRepository deliverableRepository,
-                               ContractedServiceService contractedServiceService) {
+                               ContractedServiceService contractedServiceService,
+                               CustomerService customerService) {
         this.deliverableRepository = deliverableRepository;
         this.contractedServiceService = contractedServiceService;
+        this.customerService = customerService;
+    }
+
+    /**
+     * Deliverables of ALL services (optionally one status), each with its service code and
+     * customer name. A deliverable only knows its serviceId, so the extra data comes from the
+     * other modules' public services in BATCHES: one lookup for the services of the whole page,
+     * one for the customers' names. Total = 4 queries (page, count, services, customers) however
+     * big the page is; asking one by one would be 1 + 2N.
+     */
+    @Transactional(readOnly = true)
+    public PagedResponse<DeliverableListItemResponse> findAll(DeliverableStatus status, Pageable pageable) {
+        Page<Deliverable> page = (status == null)
+                ? deliverableRepository.findAll(pageable)
+                : deliverableRepository.findByStatus(status, pageable);
+
+        Set<Long> serviceIds = page.getContent().stream()
+                .map(Deliverable::getServiceId)
+                .collect(Collectors.toSet());
+        Map<Long, ServiceReference> services = contractedServiceService.findReferencesByIds(serviceIds);
+
+        Set<Long> customerIds = services.values().stream()
+                .map(ServiceReference::customerId)
+                .collect(Collectors.toSet());
+        Map<Long, String> customerNames = customerService.findLegalNamesByIds(customerIds);
+
+        // Every deliverable has a service and every service a customer (foreign keys), so both
+        // lookups always find their row.
+        return PagedResponse.from(page, deliverable -> {
+            ServiceReference service = services.get(deliverable.getServiceId());
+            return DeliverableListItemResponse.from(deliverable, service.code(),
+                    service.customerId(), customerNames.get(service.customerId()));
+        });
     }
 
     @Transactional
