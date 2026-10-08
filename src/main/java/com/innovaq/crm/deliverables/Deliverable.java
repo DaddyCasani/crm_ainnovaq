@@ -47,6 +47,10 @@ public class Deliverable {
     @Column(name = "file_url", nullable = false, length = 500)
     private String fileUrl;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 20)
+    private DeliverableStatus status;
+
     @CreationTimestamp
     @Column(name = "uploaded_at", nullable = false, updatable = false)
     @Setter(AccessLevel.NONE)
@@ -57,5 +61,6 @@ public class Deliverable {
         this.type = type;
         this.fileName = fileName;
         this.fileUrl = fileUrl;
+        this.status = DeliverableStatus.PENDING_GENERATION;
     }
 }

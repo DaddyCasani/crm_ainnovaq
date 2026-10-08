@@ -2,21 +2,27 @@ package com.innovaq.crm.deliverables;
 
 import com.innovaq.crm.deliverables.dto.CreateDeliverableRequest;
 import com.innovaq.crm.deliverables.dto.DeliverableResponse;
+import com.innovaq.crm.deliverables.dto.UpdateDeliverableStatusRequest;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/**
+ * No class-level prefix on purpose: creating/listing is nested under a service
+ * (/services/{serviceId}/deliverables) but changing the status addresses the
+ * deliverable directly (/deliverables/{id}/status), so each method declares
+ * its full path.
+ */
 @RestController
-@RequestMapping("/services/{serviceId}/deliverables")
 @Tag(name = "Deliverables")
 public class DeliverableController {
 
@@ -26,15 +32,21 @@ public class DeliverableController {
         this.deliverableService = deliverableService;
     }
 
-    @PostMapping
+    @PostMapping("/services/{serviceId}/deliverables")
     public ResponseEntity<DeliverableResponse> create(@PathVariable Long serviceId,
                                                         @Valid @RequestBody CreateDeliverableRequest request) {
         DeliverableResponse response = deliverableService.create(serviceId, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    @GetMapping
+    @GetMapping("/services/{serviceId}/deliverables")
     public List<DeliverableResponse> findByServiceId(@PathVariable Long serviceId) {
         return deliverableService.findByServiceId(serviceId);
+    }
+
+    @PatchMapping("/deliverables/{id}/status")
+    public DeliverableResponse changeStatus(@PathVariable Long id,
+                                              @Valid @RequestBody UpdateDeliverableStatusRequest request) {
+        return deliverableService.changeStatus(id, request.status());
     }
 }

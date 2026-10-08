@@ -1197,3 +1197,213 @@ PATCH {{baseUrl}}/services/{{freeService.response.body.$.id}}/take
 ###       Si quien lo tomo se da de baja, el servicio queda tomado para siempre
 ###       (solo se corrige en la BD). Y las tomas no quedan en audit_log.
 ###       Aqui no hay request: es un recordatorio de lo que falta construir.
+
+
+### =========================================================
+### 18. Status propio de Deliverable y PATCH /deliverables/{id}/status
+###     Requiere que 0.1 (login como ADMIN) haya corrido antes.
+###     Autosuficiente: cada corrida crea su propio servicio y entregables.
+###     Reglas (decision del Dia 21):
+###       manual permitido: PENDING_GENERATION <-> IN_REVIEW, y SENT -> SIGNED
+###       SENT NUNCA se pone a mano: lo asigna el despacho automaticamente
+###       SIGNED es terminal. Pedir el estado actual es un no-op (200).
+### =========================================================
+
+### 18.1 (preparacion) Crear un servicio -> 201
+# @name p1Service
+POST {{baseUrl}}/services
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "customerId": 2,
+  "serviceName": "Prueba Dia 21: status de entregables",
+  "businessDaysToComplete": 5
+}
+
+### 18.2 Crear el entregable A -> 201, NACE en PENDING_GENERATION
+# @name p1DeliverableA
+POST {{baseUrl}}/services/{{p1Service.response.body.$.id}}/deliverables
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "type": "CAD_PLAN",
+  "fileName": "plano_dia21.dwg",
+  "fileUrl": "https://drive.google.com/file/d/dia21-a"
+}
+
+### 18.3 Crear el entregable B -> 201, tambien PENDING_GENERATION
+# @name p1DeliverableB
+POST {{baseUrl}}/services/{{p1Service.response.body.$.id}}/deliverables
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "type": "VR_MODEL_360",
+  "fileName": "render_dia21.zip",
+  "fileUrl": "https://drive.google.com/file/d/dia21-b"
+}
+
+### 18.4 El listado ya trae status: los dos en PENDING_GENERATION
+GET {{baseUrl}}/services/{{p1Service.response.body.$.id}}/deliverables
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 18.5 A: PENDING_GENERATION -> IN_REVIEW a mano -> 200
+PATCH {{baseUrl}}/deliverables/{{p1DeliverableA.response.body.$.id}}/status
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "status": "IN_REVIEW"
+}
+
+### 18.6 A: pedir el estado que ya tiene (IN_REVIEW) -> 200, no-op
+PATCH {{baseUrl}}/deliverables/{{p1DeliverableA.response.body.$.id}}/status
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "status": "IN_REVIEW"
+}
+
+### 18.7 A: retroceso permitido IN_REVIEW -> PENDING_GENERATION (la revision lo rechazo) -> 200
+PATCH {{baseUrl}}/deliverables/{{p1DeliverableA.response.body.$.id}}/status
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "status": "PENDING_GENERATION"
+}
+
+### 18.8 A: de nuevo a IN_REVIEW -> 200 (queda asi para el despacho)
+PATCH {{baseUrl}}/deliverables/{{p1DeliverableA.response.body.$.id}}/status
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "status": "IN_REVIEW"
+}
+
+### 18.9 Error: A saltar IN_REVIEW -> SIGNED sin pasar por SENT -> 409 Conflict
+PATCH {{baseUrl}}/deliverables/{{p1DeliverableA.response.body.$.id}}/status
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "status": "SIGNED"
+}
+
+### 18.10 Error: A intentar poner SENT a mano -> 409 Conflict
+###       "El estado "Enviado" se asigna automaticamente al despachar el entregable"
+PATCH {{baseUrl}}/deliverables/{{p1DeliverableA.response.body.$.id}}/status
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "status": "SENT"
+}
+
+### 18.11 Error: B (PENDING_GENERATION) saltar directo a SIGNED -> 409 Conflict
+PATCH {{baseUrl}}/deliverables/{{p1DeliverableB.response.body.$.id}}/status
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "status": "SIGNED"
+}
+
+### 18.12 Error: entregable inexistente -> 404 Not Found
+PATCH {{baseUrl}}/deliverables/999999/status
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "status": "IN_REVIEW"
+}
+
+### 18.13 Error: body sin "status" -> 400 Bad Request
+PATCH {{baseUrl}}/deliverables/{{p1DeliverableA.response.body.$.id}}/status
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{}
+
+### 18.14 Error: sin token -> 401 Unauthorized
+PATCH {{baseUrl}}/deliverables/{{p1DeliverableA.response.body.$.id}}/status
+Content-Type: application/json
+
+{
+  "status": "IN_REVIEW"
+}
+
+### 18.15 (preparacion) Pasar el servicio a READY_FOR_DELIVERY para poder despachar -> 200
+PATCH {{baseUrl}}/services/{{p1Service.response.body.$.id}}/status
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "status": "READY_FOR_DELIVERY"
+}
+
+### 18.16 DESPACHAR A (esta IN_REVIEW) y B (sigue PENDING_GENERATION) -> 201
+###       Nadie los cambio a SENT a mano: lo hace DispatchService.dispatch() solo.
+###       B salta IN_REVIEW a proposito: despachar desde PENDING_GENERATION tambien vale.
+POST {{baseUrl}}/services/{{p1Service.response.body.$.id}}/dispatch
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "recipientEmail": "cliente@prueba.com",
+  "driveFolderUrl": "https://drive.google.com/drive/folders/dia21",
+  "deliverableIds": [
+    {{p1DeliverableA.response.body.$.id}},
+    {{p1DeliverableB.response.body.$.id}}
+  ]
+}
+
+### 18.17 CONFIRMAR: los dos quedaron en SENT automaticamente -> 200
+GET {{baseUrl}}/services/{{p1Service.response.body.$.id}}/deliverables
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 18.18 Error: A ya esta SENT, un envio no se deshace (SENT -> IN_REVIEW) -> 409 Conflict
+PATCH {{baseUrl}}/deliverables/{{p1DeliverableA.response.body.$.id}}/status
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "status": "IN_REVIEW"
+}
+
+### 18.19 A: SENT -> SIGNED (el cliente firmo) -> 200
+PATCH {{baseUrl}}/deliverables/{{p1DeliverableA.response.body.$.id}}/status
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "status": "SIGNED"
+}
+
+### 18.20 Error: SIGNED es terminal (SIGNED -> IN_REVIEW) -> 409 Conflict
+PATCH {{baseUrl}}/deliverables/{{p1DeliverableA.response.body.$.id}}/status
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "status": "IN_REVIEW"
+}
+
+### 18.21 Error: volver a despachar el mismo servicio -> 409 Conflict
+###       (el servicio ya es DELIVERED; por eso un despacho nunca puede
+###        "retroceder" un entregable que ya esta SIGNED)
+POST {{baseUrl}}/services/{{p1Service.response.body.$.id}}/dispatch
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "recipientEmail": "cliente@prueba.com",
+  "deliverableIds": [
+    {{p1DeliverableA.response.body.$.id}}
+  ]
+}
+
