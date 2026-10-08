@@ -17,6 +17,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -65,6 +66,13 @@ public class Dispatch {
     @Column(name = "dispatched_at", nullable = false, updatable = false)
     @Setter(AccessLevel.NONE)
     private Instant dispatchedAt;
+
+    /**
+     * Date by which the external entity (SUNARP, municipality...) should have answered;
+     * null = this dispatch has no external deadline. Calculated once at dispatch time.
+     */
+    @Column(name = "response_deadline_date", updatable = false)
+    private LocalDate responseDeadlineDate;
 
     /**
      * Unguessable token used in the public link /r/{token} that goes in the email.

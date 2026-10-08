@@ -7,6 +7,7 @@ import com.innovaq.crm.deliverables.DeliverableService;
 import com.innovaq.crm.deliverables.dto.DeliverableResponse;
 import com.innovaq.crm.dispatches.dto.CreateDispatchRequest;
 import com.innovaq.crm.dispatches.dto.DispatchResponse;
+import com.innovaq.crm.holidays.BusinessDayCalculator;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -14,7 +15,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -25,17 +28,23 @@ public class DispatchService {
     private final ContractedServiceService contractedServiceService;
     private final DeliverableService deliverableService;
     private final DispatchEmailSender dispatchEmailSender;
+    private final BusinessDayCalculator businessDayCalculator;
+    private final Clock clock;
     private final String publicBaseUrl;
 
     public DispatchService(DispatchRepository dispatchRepository,
                             ContractedServiceService contractedServiceService,
                             DeliverableService deliverableService,
                             DispatchEmailSender dispatchEmailSender,
+                            BusinessDayCalculator businessDayCalculator,
+                            Clock clock,
                             @Value("${app.public-base-url}") String publicBaseUrl) {
+        this.clock = clock;
         this.dispatchRepository = dispatchRepository;
         this.contractedServiceService = contractedServiceService;
         this.deliverableService = deliverableService;
         this.dispatchEmailSender = dispatchEmailSender;
+        this.businessDayCalculator = businessDayCalculator;
         this.publicBaseUrl = publicBaseUrl;
     }
 
@@ -86,6 +95,13 @@ public class DispatchService {
         // SecurityContext for this request; getName() returns that email
         // (it's the "username" our JwtAuthenticationFilter set as principal).
         dispatchEntity.setDispatchedBy(SecurityContextHolder.getContext().getAuthentication().getName());
+
+        // Optional external deadline (SUNARP, municipality...). Same calculator and same "today"
+        // as ContractedServiceService.create(); no days in the request = null = not applicable.
+        if (request.responseDeadlineDays() != null) {
+            dispatchEntity.setResponseDeadlineDate(
+                    businessDayCalculator.calculateDueDate(LocalDate.now(clock), request.responseDeadlineDays()));
+        }
         Dispatch saved = dispatchRepository.save(dispatchEntity);
 
         // Same transaction as the Dispatch save above: all three changes
@@ -108,6 +124,19 @@ public class DispatchService {
         contractedServiceService.findById(serviceId); // 404 instead of ambiguous empty list
 
         return dispatchRepository.findByServiceIdOrderByDispatchedAtDesc(serviceId)
+                .stream()
+                .map(DispatchResponse::from)
+                .toList();
+    }
+
+    /**
+     * Dispatches waiting on an external entity whose response deadline is overdue or on/before
+     * the given horizon. The horizon is chosen by the caller (AlertsService) so all alerts share
+     * one definition of "at risk".
+     */
+    @Transactional(readOnly = true)
+    public List<DispatchResponse> findAtRisk(LocalDate horizon) {
+        return dispatchRepository.findWithResponseDeadlineOnOrBefore(horizon)
                 .stream()
                 .map(DispatchResponse::from)
                 .toList();

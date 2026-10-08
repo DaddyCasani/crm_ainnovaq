@@ -146,7 +146,7 @@ class DispatchAtomicityTests {
 
     private CreateDispatchRequest request() {
         return new CreateDispatchRequest(
-                "cliente@prueba.com", "https://drive.google.com/drive/folders/atomicity", deliverableIds);
+                "cliente@prueba.com", "https://drive.google.com/drive/folders/atomicity", deliverableIds, null);
     }
 
     private List<DeliverableStatus> deliverableStatuses() {

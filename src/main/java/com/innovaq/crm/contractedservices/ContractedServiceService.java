@@ -42,8 +42,6 @@ public class ContractedServiceService {
             ServiceStatus.CANCELLED, EnumSet.noneOf(ServiceStatus.class)
     ));
 
-    private static final int AT_RISK_BUSINESS_DAYS = 2;
-
     private final ContractedServiceRepository contractedServiceRepository;
     private final CustomerService customerService;
     private final BusinessDayCalculator businessDayCalculator;
@@ -203,8 +201,9 @@ public class ContractedServiceService {
     }
 
     @Transactional(readOnly = true)
-    public List<ContractedServiceResponse> findAtRisk() {
-        LocalDate horizon = businessDayCalculator.calculateDueDate(LocalDate.now(clock), AT_RISK_BUSINESS_DAYS);
+    public List<ContractedServiceResponse> findAtRisk(LocalDate horizon) {
+        // "At risk" means promisedDate <= horizon. The horizon (today + N business days) is
+        // decided in ONE place, AlertsService, so every alert uses the same rule.
         return toResponses(contractedServiceRepository.findByStatusInAndPromisedDateLessThanEqual(
                 EnumSet.of(ServiceStatus.IN_PROGRESS, ServiceStatus.READY_FOR_DELIVERY),
                 horizon));

@@ -1554,3 +1554,160 @@ Content-Type: application/json
   ]
 }
 
+
+### =========================================================
+### 20. Plazo de respuesta externo: responseDeadlineDays, responseDeadlineDate y GET /dispatches/at-risk
+###     Requiere que 0.1 (login como ADMIN) haya corrido antes.
+###     Autosuficiente: cada corrida crea sus propios servicios y despachos.
+###
+###     Regla: la fecha se cuenta desde MANANA (dia en Lima), sin domingos ni feriados;
+###     los sabados SI cuentan. Como depende del dia en que corras esto, comprueba a mano:
+###     cuenta 15 dias habiles y mira los feriados con
+###       docker exec crm-postgres psql -U crm_user -d crm -c "SELECT date, name FROM holidays ORDER BY date"
+###     "En riesgo" = plazo vencido o a 2 dias habiles o menos (el mismo horizonte de /services/at-risk).
+### =========================================================
+
+### 20.1 (preparacion) Servicio CON plazo externo -> 201
+# @name p3ServiceWith
+POST {{baseUrl}}/services
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "customerId": 2,
+  "serviceName": "Prueba Dia 22: despacho CON plazo externo (SUNARP)",
+  "businessDaysToComplete": 5
+}
+
+### 20.2 (preparacion) Entregable del servicio CON plazo -> 201
+# @name p3DeliverableWith
+POST {{baseUrl}}/services/{{p3ServiceWith.response.body.$.id}}/deliverables
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "type": "SUNARP_FILE",
+  "fileName": "expediente_sunarp.pdf",
+  "fileUrl": "https://drive.google.com/file/d/dia22-sunarp"
+}
+
+### 20.3 (preparacion) Servicio CON plazo a READY_FOR_DELIVERY -> 200
+PATCH {{baseUrl}}/services/{{p3ServiceWith.response.body.$.id}}/status
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "status": "READY_FOR_DELIVERY"
+}
+
+### 20.4 DESPACHAR CON responseDeadlineDays = 15 -> 201
+###      responseDeadlineDate = hoy + 15 dias habiles (salta domingos y feriados).
+# @name p3DispatchWith
+POST {{baseUrl}}/services/{{p3ServiceWith.response.body.$.id}}/dispatch
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "recipientEmail": "sunarp@prueba.com",
+  "driveFolderUrl": "https://drive.google.com/drive/folders/dia22-sunarp",
+  "deliverableIds": [
+    {{p3DeliverableWith.response.body.$.id}}
+  ],
+  "responseDeadlineDays": 15
+}
+
+### 20.5 (preparacion) Servicio SIN plazo externo (plano al cliente final) -> 201
+# @name p3ServiceWithout
+POST {{baseUrl}}/services
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "customerId": 2,
+  "serviceName": "Prueba Dia 22: despacho SIN plazo externo",
+  "businessDaysToComplete": 5
+}
+
+### 20.6 (preparacion) Entregable del servicio SIN plazo -> 201
+# @name p3DeliverableWithout
+POST {{baseUrl}}/services/{{p3ServiceWithout.response.body.$.id}}/deliverables
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "type": "CAD_PLAN",
+  "fileName": "plano_cliente_final.dwg",
+  "fileUrl": "https://drive.google.com/file/d/dia22-plano"
+}
+
+### 20.7 (preparacion) Servicio SIN plazo a READY_FOR_DELIVERY -> 200
+PATCH {{baseUrl}}/services/{{p3ServiceWithout.response.body.$.id}}/status
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "status": "READY_FOR_DELIVERY"
+}
+
+### 20.8 DESPACHAR SIN responseDeadlineDays -> 201, responseDeadlineDate = null
+# @name p3DispatchWithout
+POST {{baseUrl}}/services/{{p3ServiceWithout.response.body.$.id}}/dispatch
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "recipientEmail": "cliente@prueba.com",
+  "driveFolderUrl": "https://drive.google.com/drive/folders/dia22-plano",
+  "deliverableIds": [
+    {{p3DeliverableWithout.response.body.$.id}}
+  ]
+}
+
+### 20.9 /dispatches/at-risk NO trae ninguno de los dos de ESTA corrida:
+###      el CON plazo vence en ~3 semanas y el SIN plazo no aplica nunca -> 200
+###      (la lista puede traer despachos de corridas anteriores que dejaste vencidos en 20.10)
+GET {{baseUrl}}/dispatches/at-risk
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 20.10 Simular el paso del tiempo (caso VENCIDO). Este GET solo confirma el valor actual.
+###       DESPUES de enviarlo, ejecuta en una terminal (cambia 123 por el id del despacho CON plazo):
+###         docker exec crm-postgres psql -U crm_user -d crm -c "UPDATE dispatches SET response_deadline_date = CURRENT_DATE - 3 WHERE id = 123"
+###       (es lo mismo que si hubieran pasado ~3 semanas sin respuesta de SUNARP)
+###       OJO: cada corrida deja un despacho vencido en /dispatches/at-risk. Para limpiarlo:
+###         docker exec crm-postgres psql -U crm_user -d crm -c "UPDATE dispatches SET response_deadline_date = NULL WHERE id = 123"
+GET {{baseUrl}}/services/{{p3ServiceWith.response.body.$.id}}/dispatches
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 20.11 Ahora SI aparece el despacho CON plazo (vencido); el SIN plazo sigue sin aparecer -> 200
+GET {{baseUrl}}/dispatches/at-risk
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 20.12 El despacho SIN plazo conserva responseDeadlineDate = null -> 200
+GET {{baseUrl}}/services/{{p3ServiceWithout.response.body.$.id}}/dispatches
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 20.13 Error: responseDeadlineDays = 0 -> 400 Bad Request ("must be greater than 0")
+POST {{baseUrl}}/services/{{p3ServiceWith.response.body.$.id}}/dispatch
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "recipientEmail": "sunarp@prueba.com",
+  "deliverableIds": [1],
+  "responseDeadlineDays": 0
+}
+
+### 20.14 Error: responseDeadlineDays negativo -> 400 Bad Request
+POST {{baseUrl}}/services/{{p3ServiceWith.response.body.$.id}}/dispatch
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "recipientEmail": "sunarp@prueba.com",
+  "deliverableIds": [1],
+  "responseDeadlineDays": -3
+}
+
+### 20.15 Error: /dispatches/at-risk sin token -> 401 Unauthorized
+GET {{baseUrl}}/dispatches/at-risk
+

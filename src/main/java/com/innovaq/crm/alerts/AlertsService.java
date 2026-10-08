@@ -5,9 +5,14 @@ import com.innovaq.crm.contractedservices.ContractedServiceService;
 import com.innovaq.crm.contractedservices.dto.ContractedServiceResponse;
 import com.innovaq.crm.customers.CustomerService;
 import com.innovaq.crm.customers.dto.CustomerResponse;
+import com.innovaq.crm.dispatches.DispatchService;
+import com.innovaq.crm.dispatches.dto.DispatchResponse;
+import com.innovaq.crm.holidays.BusinessDayCalculator;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Set;
@@ -21,22 +26,45 @@ import java.util.Set;
 public class AlertsService {
 
     static final int INACTIVE_MONTHS = 6;
+    static final int AT_RISK_BUSINESS_DAYS = 2;
 
     private final CustomerService customerService;
     private final ContactHistoryService contactHistoryService;
     private final ContractedServiceService contractedServiceService;
+    private final DispatchService dispatchService;
+    private final BusinessDayCalculator businessDayCalculator;
+    private final Clock clock;
 
     public AlertsService(CustomerService customerService,
                          ContactHistoryService contactHistoryService,
-                         ContractedServiceService contractedServiceService) {
+                         ContractedServiceService contractedServiceService,
+                         DispatchService dispatchService,
+                         BusinessDayCalculator businessDayCalculator,
+                         Clock clock) {
+        this.clock = clock;
         this.customerService = customerService;
         this.contactHistoryService = contactHistoryService;
         this.contractedServiceService = contractedServiceService;
+        this.dispatchService = dispatchService;
+        this.businessDayCalculator = businessDayCalculator;
     }
 
     @Transactional(readOnly = true)
     public List<ContractedServiceResponse> findServicesAtRisk() {
-        return contractedServiceService.findAtRisk();
+        return contractedServiceService.findAtRisk(atRiskHorizon());
+    }
+
+    @Transactional(readOnly = true)
+    public List<DispatchResponse> findDispatchesAtRisk() {
+        return dispatchService.findAtRisk(atRiskHorizon());
+    }
+
+    /**
+     * The single definition of "at risk" for deadline-based alerts: anything already
+     * overdue or due within AT_RISK_BUSINESS_DAYS business days from today.
+     */
+    private LocalDate atRiskHorizon() {
+        return businessDayCalculator.calculateDueDate(LocalDate.now(clock), AT_RISK_BUSINESS_DAYS);
     }
 
     @Transactional(readOnly = true)

@@ -5,6 +5,7 @@ import com.innovaq.crm.dispatches.DispatchStatus;
 import com.innovaq.crm.dispatches.SentDocument;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 public record DispatchResponse(
@@ -18,7 +19,9 @@ public record DispatchResponse(
         String dispatchedBy,
         Instant dispatchedAt,
         /** First time the client opened the email's tracking link; null = not seen yet. */
-        Instant firstAccessedAt
+        Instant firstAccessedAt,
+        /** Deadline for the external entity (SUNARP, municipality...) to answer; null = not applicable. */
+        LocalDate responseDeadlineDate
 ) {
     public static DispatchResponse from(Dispatch entity) {
         return new DispatchResponse(
@@ -31,7 +34,8 @@ public record DispatchResponse(
                 entity.getDispatchStatus(),
                 entity.getDispatchedBy(),
                 entity.getDispatchedAt(),
-                entity.getFirstAccessedAt()
+                entity.getFirstAccessedAt(),
+                entity.getResponseDeadlineDate()
         );
     }
 }

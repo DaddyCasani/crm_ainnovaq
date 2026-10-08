@@ -2,6 +2,7 @@ package com.innovaq.crm.alerts;
 
 import com.innovaq.crm.contractedservices.dto.ContractedServiceResponse;
 import com.innovaq.crm.customers.dto.CustomerResponse;
+import com.innovaq.crm.dispatches.dto.DispatchResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -21,6 +22,12 @@ public class AlertsController {
     @GetMapping("/services/at-risk")
     public List<ContractedServiceResponse> findServicesAtRisk() {
         return alertsService.findServicesAtRisk();
+    }
+
+    /** Dispatches whose external entity (SUNARP, municipality...) response deadline is overdue or due soon. */
+    @GetMapping("/dispatches/at-risk")
+    public List<DispatchResponse> findDispatchesAtRisk() {
+        return alertsService.findDispatchesAtRisk();
     }
 
     @GetMapping("/customers/at-risk")
