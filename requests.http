@@ -1407,3 +1407,150 @@ Content-Type: application/json
   ]
 }
 
+
+### =========================================================
+### 19. Link de seguimiento: correo con link propio, GET /r/{token} y firstAccessedAt
+###     Requiere que 0.1 (login como ADMIN) haya corrido antes.
+###     Autosuficiente: cada corrida crea su propio servicio y despacho.
+###
+###     OJO: el token NO viaja en ninguna respuesta de la API, solo en el correo
+###     (hoy el correo es el log de la consola donde corre la API).
+###     Despues de 19.4 copia el UUID del log ("Accede a tus documentos: .../r/<UUID>")
+###     y pegalo en la variable de abajo antes de correr 19.6 en adelante.
+###     "# @no-redirect" hace que REST Client NO siga el 302, para poder verlo.
+### =========================================================
+
+@trackingToken = PEGA-AQUI-EL-UUID-DEL-LOG
+
+### 19.1 (preparacion) Crear un servicio -> 201
+# @name p2Service
+POST {{baseUrl}}/services
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "customerId": 2,
+  "serviceName": "Prueba Dia 21: link de seguimiento",
+  "businessDaysToComplete": 5
+}
+
+### 19.2 (preparacion) Crear un entregable -> 201
+# @name p2Deliverable
+POST {{baseUrl}}/services/{{p2Service.response.body.$.id}}/deliverables
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "type": "CAD_PLAN",
+  "fileName": "plano_seguimiento.dwg",
+  "fileUrl": "https://drive.google.com/file/d/dia21-seguimiento"
+}
+
+### 19.3 (preparacion) Servicio a READY_FOR_DELIVERY -> 200
+PATCH {{baseUrl}}/services/{{p2Service.response.body.$.id}}/status
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "status": "READY_FOR_DELIVERY"
+}
+
+### 19.4 DESPACHAR con driveFolderUrl -> 201, firstAccessedAt = null
+###      MIRA EL LOG DE LA API: el cuerpo del correo trae
+###        "Accede a tus documentos: http://localhost:8080/r/<UUID>"
+###      y NO trae el link de Drive directo. Copia ese UUID en @trackingToken.
+# @name p2Dispatch
+POST {{baseUrl}}/services/{{p2Service.response.body.$.id}}/dispatch
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "recipientEmail": "cliente@prueba.com",
+  "driveFolderUrl": "https://drive.google.com/drive/folders/dia21-seguimiento",
+  "deliverableIds": [
+    {{p2Deliverable.response.body.$.id}}
+  ]
+}
+
+### 19.5 Antes de que el cliente abra el link: firstAccessedAt = null ("Aun no visto") -> 200
+GET {{baseUrl}}/services/{{p2Service.response.body.$.id}}/dispatches
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 19.6 PRIMER acceso, SIN JWT (publico) -> 302 con Location = link de Drive
+# @no-redirect
+GET {{baseUrl}}/r/{{trackingToken}}
+
+### 19.7 firstAccessedAt ya tiene fecha (la de 19.6) -> 200
+GET {{baseUrl}}/services/{{p2Service.response.body.$.id}}/dispatches
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 19.8 SEGUNDO acceso -> 302 igual que antes
+# @no-redirect
+GET {{baseUrl}}/r/{{trackingToken}}
+
+### 19.9 firstAccessedAt NO cambio: sigue igual que en 19.7 (solo la primera vez cuenta) -> 200
+GET {{baseUrl}}/services/{{p2Service.response.body.$.id}}/dispatches
+Authorization: Bearer {{login.response.body.$.token}}
+
+### 19.10 Error: token con formato valido pero inexistente -> 404
+GET {{baseUrl}}/r/00000000-0000-4000-8000-000000000000
+
+### 19.11 Error: token mal formado -> 404 (el MISMO mensaje que 19.10, no un 500)
+GET {{baseUrl}}/r/abc
+
+### 19.12 Seguridad: solo "GET /r/<un segmento>" es publico. Estas siguen pidiendo JWT -> 401
+GET {{baseUrl}}/r/uno/dos
+
+### 19.13 Seguridad: otro metodo sobre /r/{token} -> 401
+POST {{baseUrl}}/r/{{trackingToken}}
+
+### 19.14 Seguridad: el resto de la API sigue protegido -> 401
+GET {{baseUrl}}/services
+
+### 19.15 (preparacion) Segundo servicio para despachar SIN driveFolderUrl -> 201
+# @name p2ServiceNoDrive
+POST {{baseUrl}}/services
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "customerId": 2,
+  "serviceName": "Prueba Dia 21: despacho sin Drive",
+  "businessDaysToComplete": 5
+}
+
+### 19.16 (preparacion) Entregable del segundo servicio -> 201
+# @name p2DeliverableNoDrive
+POST {{baseUrl}}/services/{{p2ServiceNoDrive.response.body.$.id}}/deliverables
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "type": "OTHER",
+  "fileName": "documento_sin_drive.pdf",
+  "fileUrl": "https://example.com/documento_sin_drive.pdf"
+}
+
+### 19.17 (preparacion) Segundo servicio a READY_FOR_DELIVERY -> 200
+PATCH {{baseUrl}}/services/{{p2ServiceNoDrive.response.body.$.id}}/status
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "status": "READY_FOR_DELIVERY"
+}
+
+### 19.18 DESPACHAR SIN driveFolderUrl -> 201
+###      MIRA EL LOG: el correo NO trae ningun link de seguimiento (no hay a donde redirigir).
+###      Si alguien igual abre el token de este despacho -> 404 y firstAccessedAt sigue en null.
+POST {{baseUrl}}/services/{{p2ServiceNoDrive.response.body.$.id}}/dispatch
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "recipientEmail": "cliente@prueba.com",
+  "deliverableIds": [
+    {{p2DeliverableNoDrive.response.body.$.id}}
+  ]
+}
+

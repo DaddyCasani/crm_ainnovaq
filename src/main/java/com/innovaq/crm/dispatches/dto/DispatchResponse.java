@@ -16,7 +16,9 @@ public record DispatchResponse(
         List<SentDocument> sentDocuments,
         DispatchStatus dispatchStatus,
         String dispatchedBy,
-        Instant dispatchedAt
+        Instant dispatchedAt,
+        /** First time the client opened the email's tracking link; null = not seen yet. */
+        Instant firstAccessedAt
 ) {
     public static DispatchResponse from(Dispatch entity) {
         return new DispatchResponse(
@@ -28,7 +30,8 @@ public record DispatchResponse(
                 entity.getSentDocuments(),
                 entity.getDispatchStatus(),
                 entity.getDispatchedBy(),
-                entity.getDispatchedAt()
+                entity.getDispatchedAt(),
+                entity.getFirstAccessedAt()
         );
     }
 }

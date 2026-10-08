@@ -7,13 +7,16 @@ import com.innovaq.crm.deliverables.DeliverableService;
 import com.innovaq.crm.deliverables.dto.DeliverableResponse;
 import com.innovaq.crm.dispatches.dto.CreateDispatchRequest;
 import com.innovaq.crm.dispatches.dto.DispatchResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class DispatchService {
@@ -22,15 +25,18 @@ public class DispatchService {
     private final ContractedServiceService contractedServiceService;
     private final DeliverableService deliverableService;
     private final DispatchEmailSender dispatchEmailSender;
+    private final String publicBaseUrl;
 
     public DispatchService(DispatchRepository dispatchRepository,
                             ContractedServiceService contractedServiceService,
                             DeliverableService deliverableService,
-                            DispatchEmailSender dispatchEmailSender) {
+                            DispatchEmailSender dispatchEmailSender,
+                            @Value("${app.public-base-url}") String publicBaseUrl) {
         this.dispatchRepository = dispatchRepository;
         this.contractedServiceService = contractedServiceService;
         this.deliverableService = deliverableService;
         this.dispatchEmailSender = dispatchEmailSender;
+        this.publicBaseUrl = publicBaseUrl;
     }
 
     /**
@@ -67,8 +73,6 @@ public class DispatchService {
                 .toList();
 
         String subject = "Entrega de documentos - " + service.code();
-        String body = buildEmailBody(sentDocuments, request.driveFolderUrl());
-        dispatchEmailSender.send(request.recipientEmail(), subject, body);
 
         Dispatch dispatchEntity = new Dispatch(
                 serviceId,
@@ -84,7 +88,17 @@ public class DispatchService {
         dispatchEntity.setDispatchedBy(SecurityContextHolder.getContext().getAuthentication().getName());
         Dispatch saved = dispatchRepository.save(dispatchEntity);
 
+        // Same transaction as the Dispatch save above: all three changes
+        // (dispatch row, deliverables -> SENT, service -> DELIVERED) succeed or fail together.
+        deliverableService.markAsSent(request.deliverableIds());
         contractedServiceService.markAsDelivered(serviceId);
+
+        // The email goes LAST on purpose. Sending an email cannot be rolled back, so it must
+        // happen only after every database write above succeeded: if any of them throws, the
+        // client never receives an email about a dispatch that does not exist.
+        // (It still runs before the commit itself; see the technical debt notes.)
+        String body = buildEmailBody(sentDocuments, saved);
+        dispatchEmailSender.send(request.recipientEmail(), subject, body);
 
         return DispatchResponse.from(saved);
     }
@@ -99,14 +113,62 @@ public class DispatchService {
                 .toList();
     }
 
-    private String buildEmailBody(List<SentDocument> sentDocuments, String driveFolderUrl) {
+    /**
+     * Resolves a tracking link: records the FIRST access (later ones change nothing)
+     * and returns the URL to redirect to. Anything that cannot lead to a redirect
+     * (malformed token, unknown token, dispatch without a Drive URL) gives the SAME
+     * 404, so whoever probes tokens blindly cannot tell those cases apart.
+     */
+    @Transactional
+    public String registerAccessAndGetDestination(String rawToken) {
+        UUID token = parseToken(rawToken);
+        Dispatch dispatchEntity = dispatchRepository.findByTrackingToken(token)
+                .orElseThrow(DispatchService::trackingLinkNotFound);
+
+        String destination = dispatchEntity.getDriveFolderUrl();
+        if (destination == null) {
+            // Nothing was actually delivered through this link: do not count it as an access.
+            throw trackingLinkNotFound();
+        }
+
+        // Returns 0 when it was already set (a previous access): that is fine, just ignore it.
+        dispatchRepository.markFirstAccess(token, Instant.now());
+        return destination;
+    }
+
+    private UUID parseToken(String rawToken) {
+        try {
+            return UUID.fromString(rawToken);
+        } catch (IllegalArgumentException e) {
+            throw trackingLinkNotFound();
+        }
+    }
+
+    private static ResponseStatusException trackingLinkNotFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "El enlace no existe o ya no está disponible");
+    }
+
+    /**
+     * The email never contains the Drive URL itself: it carries our tracking link,
+     * which records the first access and then redirects to Drive. The link is only
+     * included when the dispatch HAS a Drive URL (otherwise /r/{token} would be a 404).
+     */
+    private String buildEmailBody(List<SentDocument> sentDocuments, Dispatch savedDispatch) {
         StringBuilder body = new StringBuilder("Documentos adjuntos:\n");
         for (SentDocument document : sentDocuments) {
             body.append("- ").append(document.fileName()).append('\n');
         }
-        if (driveFolderUrl != null) {
-            body.append("\nCarpeta de Drive: ").append(driveFolderUrl);
+        if (savedDispatch.getDriveFolderUrl() != null) {
+            body.append("\nAccede a tus documentos: ")
+                    .append(trackingLink(savedDispatch.getTrackingToken()));
         }
         return body.toString();
+    }
+
+    private String trackingLink(UUID trackingToken) {
+        String baseUrl = publicBaseUrl.endsWith("/")
+                ? publicBaseUrl.substring(0, publicBaseUrl.length() - 1)
+                : publicBaseUrl;
+        return baseUrl + "/r/" + trackingToken;
     }
 }

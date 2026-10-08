@@ -35,6 +35,12 @@ spring:
       include-message: always
       include-binding-errors: always
 
+app:
+  # Public base URL (no trailing path) used to build the tracking links sent in
+  # dispatch emails: {public-base-url}/r/{token}. No default on purpose: if it is
+  # missing in production the app fails to start instead of emailing localhost links.
+  public-base-url: ${APP_PUBLIC_BASE_URL}
+
 jwt:
   secret: ${JWT_SECRET}
   expiration-minutes: ${JWT_EXPIRATION_MINUTES:60}

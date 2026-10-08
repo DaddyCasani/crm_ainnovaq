@@ -18,6 +18,7 @@ import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Record of an email dispatch of deliverables for a contracted service.
@@ -65,6 +66,23 @@ public class Dispatch {
     @Setter(AccessLevel.NONE)
     private Instant dispatchedAt;
 
+    /**
+     * Unguessable token used in the public link /r/{token} that goes in the email.
+     * Generated once in the constructor and never changed afterwards.
+     */
+    @Column(name = "tracking_token", nullable = false, unique = true, updatable = false)
+    @Setter(AccessLevel.NONE)
+    private UUID trackingToken;
+
+    /**
+     * First time the client opened the tracking link; null = not opened yet.
+     * Written ONLY by an atomic UPDATE in DispatchRepository (see step 6), never
+     * through this entity, so there is deliberately no setter.
+     */
+    @Column(name = "first_accessed_at", insertable = false, updatable = false)
+    @Setter(AccessLevel.NONE)
+    private Instant firstAccessedAt;
+
     public Dispatch(Long serviceId, String recipientEmail, String subject, String driveFolderUrl,
                      List<SentDocument> sentDocuments, DispatchStatus dispatchStatus) {
         this.serviceId = serviceId;
@@ -73,5 +91,6 @@ public class Dispatch {
         this.driveFolderUrl = driveFolderUrl;
         this.sentDocuments = sentDocuments;
         this.dispatchStatus = dispatchStatus;
+        this.trackingToken = UUID.randomUUID();
     }
 }
