@@ -1,4 +1,4 @@
-### CRM INNOVAQ - Peticiones de prueba para el módulo Customers
+### CRM AINNOVAQ - Peticiones de prueba para el módulo Customers
 ### Cómo usar este archivo:
 ### 1. Instala la extensión "REST Client" (autor: Huachao Mao) desde el marketplace de Cursor.
 ### 2. Con la app corriendo (./scripts/dev-run.sh), verás un enlace "Send Request" justo
@@ -23,7 +23,7 @@ POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
 {
-  "email": "admin@innovaq.com",
+  "email": "admin@ainnovaq.com",
   "password": "Admin123!"
 }
 
@@ -32,7 +32,7 @@ POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
 {
-  "email": "admin@innovaq.com",
+  "email": "admin@ainnovaq.com",
   "password": "password-incorrecto"
 }
 
@@ -43,7 +43,7 @@ POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
 {
-  "email": "nadie@innovaq.com",
+  "email": "nadie@ainnovaq.com",
   "password": "Admin123!"
 }
 
@@ -730,7 +730,7 @@ Authorization: Bearer {{login.response.body.$.token}}
   "status": "READY_FOR_DELIVERY"
 }
 
-### 12.5 Despachar, autenticado como admin@innovaq.com (el login de 0.1)
+### 12.5 Despachar, autenticado como admin@ainnovaq.com (el login de 0.1)
 # @name dispatchedByDispatch
 POST {{baseUrl}}/services/{{dispatchedByService.response.body.$.id}}/dispatch
 Content-Type: application/json
@@ -741,7 +741,7 @@ Authorization: Bearer {{login.response.body.$.token}}
   "deliverableIds": [{{dispatchedByDeliverable.response.body.$.id}}]
 }
 
-### 12.6 Confirmar: dispatchedBy debe ser "admin@innovaq.com", no null
+### 12.6 Confirmar: dispatchedBy debe ser "admin@ainnovaq.com", no null
 GET {{baseUrl}}/services/{{dispatchedByService.response.body.$.id}}/dispatches
 Authorization: Bearer {{login.response.body.$.token}}
 
@@ -775,7 +775,7 @@ Authorization: Bearer {{login.response.body.$.token}}
   "phone": "999888777"
 }
 
-### 13.3 GET audit-log -> 2 entradas (legalName y phone), changedBy = admin@innovaq.com
+### 13.3 GET audit-log -> 2 entradas (legalName y phone), changedBy = admin@ainnovaq.com
 ### oldValue/newValue deben coincidir con 13.1 vs 13.2
 GET {{baseUrl}}/customers/{{auditCustomer.response.body.$.id}}/audit-log
 Authorization: Bearer {{login.response.body.$.token}}
@@ -869,7 +869,7 @@ Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
-  "email": "emp-{{$timestamp}}@innovaq.com",
+  "email": "emp-{{$timestamp}}@ainnovaq.com",
   "password": "123456",
   "role": "EMPLOYEE"
 }
@@ -913,7 +913,7 @@ Authorization: Bearer {{loginEmployee.response.body.$.token}}
 Content-Type: application/json
 
 {
-  "email": "intruso-{{$timestamp}}@innovaq.com",
+  "email": "intruso-{{$timestamp}}@ainnovaq.com",
   "password": "123456",
   "role": "ADMIN"
 }
@@ -923,7 +923,7 @@ POST {{baseUrl}}/users
 Content-Type: application/json
 
 {
-  "email": "x@innovaq.com",
+  "email": "x@ainnovaq.com",
   "password": "123456",
   "role": "EMPLOYEE"
 }
@@ -1013,7 +1013,7 @@ Content-Type: application/json
 
 ### 16.21 (preparacion) Buscar al propio ADMIN para obtener su id
 # @name findAdmin
-GET {{baseUrl}}/users?search=admin@innovaq.com
+GET {{baseUrl}}/users?search=admin@ainnovaq.com
 Authorization: Bearer {{login.response.body.$.token}}
 
 ### 16.22 Error: el ADMIN intenta desactivarse a si mismo -> 409 Conflict
@@ -1050,7 +1050,7 @@ Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
-  "email": "rol-malo-{{$timestamp}}@innovaq.com",
+  "email": "rol-malo-{{$timestamp}}@ainnovaq.com",
   "password": "123456",
   "role": "SUPERUSER"
 }
@@ -1072,7 +1072,7 @@ Authorization: Bearer {{login.response.body.$.token}}
 Content-Type: application/json
 
 {
-  "email": "taker-{{$timestamp}}@innovaq.com",
+  "email": "taker-{{$timestamp}}@ainnovaq.com",
   "password": "123456",
   "role": "EMPLOYEE"
 }
@@ -1105,7 +1105,7 @@ GET {{baseUrl}}/services/{{freeService.response.body.$.id}}
 Authorization: Bearer {{login.response.body.$.token}}
 
 ### 17.5 ADMIN toma el servicio libre -> 200
-###      takenByUserId = id del ADMIN, takenByEmail = admin@innovaq.com
+###      takenByUserId = id del ADMIN, takenByEmail = admin@ainnovaq.com
 ###      (el id sale del token via SecurityContextHolder; el body va vacio a proposito:
 ###       nadie puede tomar un servicio "a nombre de otro")
 PATCH {{baseUrl}}/services/{{freeService.response.body.$.id}}/take

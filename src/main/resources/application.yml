@@ -35,7 +35,36 @@ spring:
       include-message: always
       include-binding-errors: always
 
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${MAIL_SMTP_AUTH:true}
+          starttls:
+            enable: ${MAIL_SMTP_STARTTLS_ENABLE:true}
+          ssl:
+            enable: ${MAIL_SMTP_SSL_ENABLE:false}
+          connectiontimeout: 8000
+          timeout: 8000
+          writetimeout: 8000
+
 app:
+  mail:
+    proyectos:
+      host: ${MAIL_PROYECTOS_HOST:${MAIL_HOST:}}
+      port: ${MAIL_PROYECTOS_PORT:${MAIL_PORT:587}}
+      username: ${MAIL_PROYECTOS_USERNAME:${MAIL_USERNAME:}}
+      password: ${MAIL_PROYECTOS_PASSWORD:${MAIL_PASSWORD:}}
+    saneamiento:
+      host: ${MAIL_SANEAMIENTO_HOST:${MAIL_HOST:}}
+      port: ${MAIL_SANEAMIENTO_PORT:${MAIL_PORT:587}}
+      username: ${MAIL_SANEAMIENTO_USERNAME:${MAIL_USERNAME:}}
+      password: ${MAIL_SANEAMIENTO_PASSWORD:${MAIL_PASSWORD:}}
+
   # Time zone of the business: decides what "today" means for deadlines and alerts
   # (see shared/TimeConfig). A business rule, not a secret, so it has a default.
   timezone: ${APP_TIMEZONE:America/Lima}

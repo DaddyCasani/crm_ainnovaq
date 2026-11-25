@@ -34,3 +34,17 @@ build/
 
 ### Variables de entorno (secretos locales, nunca se commitean) ###
 .env
+.env.local
+google-service-account*.json
+*credentials*.json
+
+### Caches y archivos temporales locales ###
+.pnpm-store/
+__pycache__/
+*.pyc
+.~lock.*
+*.log
+frontend/scratch/
+
+### Material de sustentación local (no pertenece al código del sistema) ###
+presentacion/
