@@ -29,7 +29,42 @@ interface ServiceAccountCredentials {
 
 let cachedToken: { token: string; expiresAt: number } | null = null;
 
+function normalizeServiceAccountCredentials(
+  creds: ServiceAccountCredentials
+): ServiceAccountCredentials {
+  if (typeof creds.private_key === "string" && creds.private_key.includes("\\n")) {
+    return {
+      ...creds,
+      private_key: creds.private_key.replace(/\\n/g, "\n"),
+    };
+  }
+  return creds;
+}
+
 function loadCredentials(): ServiceAccountCredentials {
+  const inlineJson = process.env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim();
+  if (inlineJson) {
+    try {
+      return normalizeServiceAccountCredentials(
+        JSON.parse(inlineJson) as ServiceAccountCredentials
+      );
+    } catch (err) {
+      console.error("Error parsing GOOGLE_SERVICE_ACCOUNT_JSON:", err);
+    }
+  }
+
+  const base64Json = process.env.GOOGLE_SERVICE_ACCOUNT_JSON_BASE64?.trim();
+  if (base64Json) {
+    try {
+      const decoded = Buffer.from(base64Json, "base64").toString("utf-8");
+      return normalizeServiceAccountCredentials(
+        JSON.parse(decoded) as ServiceAccountCredentials
+      );
+    } catch (err) {
+      console.error("Error parsing GOOGLE_SERVICE_ACCOUNT_JSON_BASE64:", err);
+    }
+  }
+
   const possiblePaths = [
     process.env.GOOGLE_SERVICE_ACCOUNT_KEY_PATH,
     path.join(process.cwd(), "google-service-account.json"),
@@ -41,7 +76,9 @@ function loadCredentials(): ServiceAccountCredentials {
     if (fs.existsSync(p)) {
       try {
         const raw = fs.readFileSync(p, "utf-8");
-        return JSON.parse(raw) as ServiceAccountCredentials;
+        return normalizeServiceAccountCredentials(
+          JSON.parse(raw) as ServiceAccountCredentials
+        );
       } catch (err) {
         console.error(`Error reading credentials file at ${p}:`, err);
       }
@@ -49,7 +86,7 @@ function loadCredentials(): ServiceAccountCredentials {
   }
 
   throw new Error(
-    "No se encontró el archivo de credenciales de Google Service Account (google-service-account.json)."
+    "No se encontraron credenciales de Google Service Account (GOOGLE_SERVICE_ACCOUNT_JSON o google-service-account.json)."
   );
 }
 
@@ -108,7 +145,8 @@ export async function getDriveAccessToken(): Promise<string> {
 }
 
 const DEFAULT_ROOT_ID =
-  process.env.GOOGLE_DRIVE_ROOT_FOLDER_ID || "1TrBDL3CPlMBL4wFYMexG5VgxX8LQWhm8"; // 04. OF CERCADO
+  process.env.GOOGLE_DRIVE_ROOT_FOLDER_ID?.trim() ||
+  "1TrBDL3CPlMBL4wFYMexG5VgxX8LQWhm8";
 
 export async function fetchDriveItems(
   folderId?: string | null,
@@ -118,7 +156,8 @@ export async function fetchDriveItems(
   const targetFolderId = folderId && folderId !== "root" ? folderId : DEFAULT_ROOT_ID;
 
   // 1. Obtener detalles de la carpeta actual
-  let currentName = "Sede Cercado";
+  let currentName =
+    process.env.GOOGLE_DRIVE_ROOT_FOLDER_NAME?.trim() || "Carpeta Raíz Drive";
   try {
     const metaRes = await fetch(
       `https://www.googleapis.com/drive/v3/files/${targetFolderId}?fields=id,name,parents&supportsAllDrives=true`,
@@ -177,13 +216,21 @@ export async function fetchDriveItems(
     return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
   });
 
+  const rootBreadcrumbName =
+    process.env.GOOGLE_DRIVE_ROOT_FOLDER_NAME?.trim() ||
+    (targetFolderId === DEFAULT_ROOT_ID
+      ? currentName
+      : DEFAULT_ROOT_ID === "1TrBDL3CPlMBL4wFYMexG5VgxX8LQWhm8"
+      ? "04. OF CERCADO"
+      : "Carpeta Raíz CRM");
+
   return {
     currentFolder: {
       id: targetFolderId,
       name: currentName,
     },
     breadcrumbs: [
-      { id: DEFAULT_ROOT_ID, name: "04. OF CERCADO" },
+      { id: DEFAULT_ROOT_ID, name: rootBreadcrumbName },
       ...(targetFolderId !== DEFAULT_ROOT_ID
         ? [{ id: targetFolderId, name: currentName }]
         : []),

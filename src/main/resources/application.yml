@@ -1,9 +1,12 @@
+server:
+  port: ${PORT:8080}
+
 spring:
   application:
     name: crm
 
   datasource:
-    url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}
+    url: ${DB_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${DB_NAME:crm}}
     username: ${DB_USER}
     password: ${DB_PASSWORD}
 
@@ -73,6 +76,9 @@ app:
   # dispatch emails: {public-base-url}/r/{token}. No default on purpose: if it is
   # missing in production the app fails to start instead of emailing localhost links.
   public-base-url: ${APP_PUBLIC_BASE_URL}
+
+  cors:
+    allowed-origins: ${APP_CORS_ORIGINS:http://localhost:3000}
 
 jwt:
   secret: ${JWT_SECRET}

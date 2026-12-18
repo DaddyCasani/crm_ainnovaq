@@ -45,6 +45,13 @@ __pycache__/
 .~lock.*
 *.log
 frontend/scratch/
+frontend/.open-next/
+frontend/.wrangler/
+frontend/.dev.vars
+.dev.vars
+scripts/backup_*.sql
+scripts/sync_drive_folders.sql
+scripts/*.dump
 
 ### Material de sustentación local (no pertenece al código del sistema) ###
 presentacion/

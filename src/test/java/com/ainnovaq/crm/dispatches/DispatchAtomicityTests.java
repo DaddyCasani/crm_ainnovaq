@@ -28,6 +28,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -118,7 +120,7 @@ class DispatchAtomicityTests {
 
         // The email carries OUR tracking link, never the raw Drive link.
         ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
-        verify(dispatchEmailSender).send(eq("cliente@prueba.com"), anyString(), body.capture());
+        verify(dispatchEmailSender).send(eq("cliente@prueba.com"), anyString(), body.capture(), isNull());
         assertThat(body.getValue())
                 .contains(publicBaseUrl + "/r/" + dispatches.get(0).getTrackingToken())
                 .doesNotContain("drive.google.com");
@@ -141,7 +143,7 @@ class DispatchAtomicityTests {
                 .isEqualTo(ServiceStatus.READY_FOR_DELIVERY);
 
         // The email is sent last, so a failure in any database step means NO email went out.
-        verify(dispatchEmailSender, never()).send(anyString(), anyString(), anyString());
+        verify(dispatchEmailSender, never()).send(anyString(), anyString(), anyString(), nullable(String.class));
     }
 
     private CreateDispatchRequest request() {

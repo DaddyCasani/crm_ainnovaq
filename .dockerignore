@@ -1,0 +1,11 @@
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+frontend
+presentacion
+scripts
+target
+google-service-account*.json
+README.md

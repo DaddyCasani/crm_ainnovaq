@@ -13,10 +13,11 @@ import {
   whatsappShareStatus,
 } from "@/features/dispatches/whatsapp";
 
-// Public URL of the BACKEND that serves GET /r/{token}. It must be the same value as the
-// backend's APP_PUBLIC_BASE_URL (the one the email uses). No default on purpose: a missing
-// value disables the button instead of sharing a dead localhost link.
-const TRACKING_BASE_URL = process.env.NEXT_PUBLIC_TRACKING_BASE_URL;
+// Public URL of the BACKEND that serves GET /r/{token}. It must match APP_PUBLIC_BASE_URL
+// on the backend; falls back to NEXT_PUBLIC_API_URL when deployed with a single backend URL.
+const TRACKING_BASE_URL =
+  process.env.NEXT_PUBLIC_TRACKING_BASE_URL?.trim() ||
+  process.env.NEXT_PUBLIC_API_URL?.trim();
 
 /**
  * "Compartir por WhatsApp" for a dispatch that was already sent. It is a real link

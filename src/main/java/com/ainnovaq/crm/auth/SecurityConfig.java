@@ -1,5 +1,6 @@
 package com.ainnovaq.crm.auth;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -16,6 +17,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -68,14 +70,21 @@ public class SecurityConfig {
     }
 
     /**
-     * Browsers block JS on localhost:3000 from calling localhost:8080 unless
-     * the API sends CORS headers. Bearer tokens travel in Authorization, so
-     * we do not enable cookie credentials.
+     * Browsers block JS from calling the API on a different origin unless CORS
+     * headers allow it. Origins are configured via APP_CORS_ORIGINS (comma-separated,
+     * supporting wildcard patterns such as https://*.workers.dev).
      */
     @Bean
-    public CorsConfigurationSource corsConfigurationSource() {
+    public CorsConfigurationSource corsConfigurationSource(
+            @Value("${app.cors.allowed-origins:http://localhost:3000}") String allowedOrigins
+    ) {
+        List<String> originPatterns = Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim)
+                .filter(origin -> !origin.isEmpty())
+                .toList();
+
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of("http://localhost:3000"));
+        config.setAllowedOriginPatterns(originPatterns.isEmpty() ? List.of("http://localhost:3000") : originPatterns);
         config.setAllowedMethods(List.of("GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setExposedHeaders(List.of("Authorization"));

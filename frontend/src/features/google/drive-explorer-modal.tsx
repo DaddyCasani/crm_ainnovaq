@@ -56,8 +56,8 @@ interface DriveApiResponse {
 }
 
 const ROOT_FOLDER = {
-  id: "1TrBDL3CPlMBL4wFYMexG5VgxX8LQWhm8",
-  name: "04. OF CERCADO",
+  id: "root",
+  name: "Carpeta Raíz Drive",
 };
 
 export function DriveExplorerModal({
@@ -119,6 +119,17 @@ export function DriveExplorerModal({
       }
       const data: DriveApiResponse = await res.json();
       setItems(data.items || []);
+      if (data.currentFolder?.id) {
+        setHistory((prev) =>
+          prev.map((entry, idx) =>
+            idx === 0 && entry.id === "root"
+              ? data.breadcrumbs?.[0] ?? data.currentFolder
+              : entry.id === folderId
+                ? data.currentFolder
+                : entry
+          )
+        );
+      }
     } catch (err: any) {
       setError(err.message || "Error al conectar con Google Drive.");
     } finally {

@@ -61,12 +61,16 @@ export function DispatchSuccessDialog({
     if (!info?.dispatch.trackingToken || !info.dispatch.driveFolderUrl) {
       return info?.dispatch.driveFolderUrl ?? "";
     }
-    const envBase = process.env.NEXT_PUBLIC_TRACKING_BASE_URL;
+    const envBase =
+      process.env.NEXT_PUBLIC_TRACKING_BASE_URL?.trim() ||
+      process.env.NEXT_PUBLIC_API_URL?.trim();
     const defaultBase =
       typeof window !== "undefined"
-        ? `${window.location.protocol}//${window.location.hostname}:8080`
+        ? window.location.protocol === "http:"
+          ? `${window.location.protocol}//${window.location.hostname}:8080`
+          : window.location.origin
         : "http://localhost:8080";
-    const baseUrl = envBase && envBase.trim() !== "" ? envBase : defaultBase;
+    const baseUrl = envBase && envBase.length > 0 ? envBase : defaultBase;
     return buildTrackingLink(baseUrl, info.dispatch.trackingToken);
   }, [info]);
 
