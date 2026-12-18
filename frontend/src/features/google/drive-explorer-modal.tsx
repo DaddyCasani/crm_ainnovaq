@@ -120,15 +120,21 @@ export function DriveExplorerModal({
       const data: DriveApiResponse = await res.json();
       setItems(data.items || []);
       if (data.currentFolder?.id) {
-        setHistory((prev) =>
-          prev.map((entry, idx) =>
+        setHistory((prev) => {
+          const updated = prev.map((entry, idx) =>
             idx === 0 && entry.id === "root"
               ? data.breadcrumbs?.[0] ?? data.currentFolder
               : entry.id === folderId
                 ? data.currentFolder
                 : entry
-          )
-        );
+          );
+          const seen = new Set<string>();
+          return updated.filter((entry) => {
+            if (seen.has(entry.id)) return false;
+            seen.add(entry.id);
+            return true;
+          });
+        });
       }
     } catch (err: any) {
       setError(err.message || "Error al conectar con Google Drive.");
@@ -149,7 +155,13 @@ export function DriveExplorerModal({
 
   function handleNavigate(folder: { id: string; name: string }) {
     setSearch("");
-    setHistory((prev) => [...prev, folder]);
+    setHistory((prev) => {
+      const existingIndex = prev.findIndex((entry) => entry.id === folder.id);
+      if (existingIndex !== -1) {
+        return prev.slice(0, existingIndex + 1);
+      }
+      return [...prev, folder];
+    });
   }
 
   function handleBack() {
@@ -299,7 +311,7 @@ export function DriveExplorerModal({
               {history.map((step, idx) => {
                 const isLast = idx === history.length - 1;
                 return (
-                  <div key={step.id} className="flex items-center gap-1">
+                  <div key={`${step.id}-${idx}`} className="flex items-center gap-1">
                     {idx > 0 && <ChevronRight className="size-3 text-muted-foreground/60 shrink-0" />}
                     <button
                       type="button"

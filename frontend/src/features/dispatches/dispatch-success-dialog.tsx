@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
   Copy,
@@ -48,11 +48,12 @@ export function DispatchSuccessDialog({
   onClose: () => void;
 }) {
   const [copied, setCopied] = useState(false);
-  const [customPhone, setCustomPhone] = useState(info?.customerPhone ?? "");
+  const [phone, setPhone] = useState(info?.customerPhone ?? "");
 
-  // Update phone if info changes
-  const initialPhone = info?.customerPhone ?? "";
-  const [phone, setPhone] = useState(initialPhone);
+  useEffect(() => {
+    setPhone(info?.customerPhone ?? "");
+    setCopied(false);
+  }, [info]);
 
   const open = info !== null;
 
