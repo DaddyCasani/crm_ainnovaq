@@ -34,23 +34,10 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-/**
- * Proves that DispatchService.dispatch() is atomic: the Dispatch row, the
- * deliverables -> SENT change and the service -> DELIVERED change either all
- * persist or none does.
- *
- * IMPORTANT: this class is deliberately NOT @Transactional. If the test ran
- * inside its own transaction, the rollback we want to observe would be hidden
- * (everything would live in one big test transaction). Here every service call
- * opens and closes its own real transaction, exactly like in production.
- *
- * It runs against the dev database, so every row it creates is deleted in
- * {@link #cleanUp()}.
- */
 @SpringBootTest
 class DispatchAtomicityTests {
 
-    private static final long CUSTOMER_ID = 2L; // existing customer in the dev database
+    private static final long CUSTOMER_ID = 2L;
 
     @Autowired
     private DispatchService dispatchService;
@@ -64,7 +51,6 @@ class DispatchAtomicityTests {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
-    // Spy = the real bean, but we can force individual methods to fail.
     @MockitoSpyBean
     private ContractedServiceService contractedServiceService;
 
@@ -79,7 +65,7 @@ class DispatchAtomicityTests {
 
     @BeforeEach
     void setUp() {
-        // DispatchService reads the logged-in user's email from the SecurityContext.
+
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken("atomicity-test@ainnovaq.com", null, List.of()));
 
@@ -101,16 +87,14 @@ class DispatchAtomicityTests {
     @AfterEach
     void cleanUp() {
         SecurityContextHolder.clearContext();
-        // Order matters: dispatches reference the service with ON DELETE RESTRICT;
-        // deliverables go away by themselves (ON DELETE CASCADE).
+
         jdbcTemplate.update("DELETE FROM dispatches WHERE service_id = ?", serviceId);
         jdbcTemplate.update("DELETE FROM contracted_services WHERE id = ?", serviceId);
     }
 
     @Test
     void successfulDispatchPersistsEverythingTogether() {
-        // Control test: without a forced failure the three changes DO persist,
-        // so the rollback test below cannot pass "by accident".
+
         dispatchService.dispatch(serviceId, request());
 
         List<Dispatch> dispatches = dispatchRepository.findByServiceIdOrderByDispatchedAtDesc(serviceId);
@@ -118,7 +102,6 @@ class DispatchAtomicityTests {
         assertThat(deliverableStatuses()).containsOnly(DeliverableStatus.SENT);
         assertThat(contractedServiceService.findById(serviceId).status()).isEqualTo(ServiceStatus.DELIVERED);
 
-        // The email carries OUR tracking link, never the raw Drive link.
         ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
         verify(dispatchEmailSender).send(eq("cliente@prueba.com"), anyString(), body.capture(), isNull());
         assertThat(body.getValue())
@@ -128,21 +111,19 @@ class DispatchAtomicityTests {
 
     @Test
     void failureAfterMarkAsSentRollsBackEverything() {
-        // markAsSent() has already run when this fails (it is the last call in dispatch()).
+
         doThrow(new IllegalStateException("forced failure for the atomicity test"))
                 .when(contractedServiceService).markAsDelivered(anyLong());
 
         assertThatThrownBy(() -> dispatchService.dispatch(serviceId, request()))
                 .isInstanceOf(IllegalStateException.class);
 
-        // Nothing leaked out of the failed transaction:
         assertThat(dispatchRepository.findByServiceIdOrderByDispatchedAtDesc(serviceId)).isEmpty();
         assertThat(deliverableStatuses())
                 .containsExactlyInAnyOrder(DeliverableStatus.IN_REVIEW, DeliverableStatus.PENDING_GENERATION);
         assertThat(contractedServiceService.findById(serviceId).status())
                 .isEqualTo(ServiceStatus.READY_FOR_DELIVERY);
 
-        // The email is sent last, so a failure in any database step means NO email went out.
         verify(dispatchEmailSender, never()).send(anyString(), anyString(), anyString(), nullable(String.class));
     }
 

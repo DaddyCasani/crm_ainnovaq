@@ -21,10 +21,6 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Record of an email dispatch of deliverables for a contracted service.
- * Maps to the "dispatches" table created in V6__create_dispatches_table.sql.
- */
 @Entity
 @Table(name = "dispatches")
 @Getter
@@ -58,7 +54,6 @@ public class Dispatch {
     @Column(name = "dispatch_status", nullable = false, length = 10)
     private DispatchStatus dispatchStatus;
 
-    /** Email of the authenticated user who triggered the dispatch (set from SecurityContextHolder). */
     @Column(name = "dispatched_by", length = 150)
     private String dispatchedBy;
 
@@ -67,35 +62,17 @@ public class Dispatch {
     @Setter(AccessLevel.NONE)
     private Instant dispatchedAt;
 
-    /**
-     * Date by which the external entity (SUNARP, municipality...) should have answered;
-     * null = this dispatch has no external deadline. Calculated once at dispatch time.
-     */
     @Column(name = "response_deadline_date", updatable = false)
     private LocalDate responseDeadlineDate;
 
-    /**
-     * Moment the external entity's response was registered; null = still waiting.
-     * Written ONLY by the atomic UPDATE in DispatchRepository (first registration wins),
-     * never through this entity, so there is deliberately no setter.
-     */
     @Column(name = "response_received_at", insertable = false, updatable = false)
     @Setter(AccessLevel.NONE)
     private Instant responseReceivedAt;
 
-    /**
-     * Unguessable token used in the public link /r/{token} that goes in the email.
-     * Generated once in the constructor and never changed afterwards.
-     */
     @Column(name = "tracking_token", nullable = false, unique = true, updatable = false)
     @Setter(AccessLevel.NONE)
     private UUID trackingToken;
 
-    /**
-     * First time the client opened the tracking link; null = not opened yet.
-     * Written ONLY by an atomic UPDATE in DispatchRepository (see step 6), never
-     * through this entity, so there is deliberately no setter.
-     */
     @Column(name = "first_accessed_at", insertable = false, updatable = false)
     @Setter(AccessLevel.NONE)
     private Instant firstAccessedAt;

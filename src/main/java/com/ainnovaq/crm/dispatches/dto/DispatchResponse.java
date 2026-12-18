@@ -19,17 +19,9 @@ public record DispatchResponse(
         DispatchStatus dispatchStatus,
         String dispatchedBy,
         Instant dispatchedAt,
-        /**
-         * Token of the public tracking link {public-base-url}/r/{token} that the dispatch email
-         * carries. It is exposed so the team can resend that SAME link (e.g. by WhatsApp) and the
-         * client's first access is still recorded. Never share the raw Drive URL instead.
-         */
         UUID trackingToken,
-        /** First time the client opened the email's tracking link; null = not seen yet. */
         Instant firstAccessedAt,
-        /** Deadline for the external entity (SUNARP, municipality...) to answer; null = not applicable. */
         LocalDate responseDeadlineDate,
-        /** When the external entity's response was registered; null = still waiting (or not applicable). */
         Instant responseReceivedAt
 ) {
     public static DispatchResponse from(Dispatch entity) {

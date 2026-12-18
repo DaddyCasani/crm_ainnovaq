@@ -13,11 +13,6 @@ import lombok.Setter;
 
 import java.time.LocalDate;
 
-/**
- * A Peruvian national holiday. Maps to the "holidays" table created in
- * V4__create_holidays_table.sql. Rows are seeded by Flyway and, for now,
- * only read by BusinessDayCalculator (no create/update endpoint yet).
- */
 @Entity
 @Table(name = "holidays")
 @Getter

@@ -13,12 +13,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 
-/**
- * Handles deliverable email dispatching using dual SMTP credentials.
- * Supports two institutional senders: proyectos@ainnovaq.com and saneamiento@ainnovaq.com.
- * Each authenticates independently against Hostinger's SMTP server.
- * Falls back to console log when no SMTP is configured (dev mode).
- */
 @Component
 public class DispatchEmailSender {
 
@@ -27,13 +21,11 @@ public class DispatchEmailSender {
     private static final String SANEAMIENTO_ADDRESS = "saneamiento@ainnovaq.com";
     private static final String PROYECTOS_ADDRESS   = "proyectos@ainnovaq.com";
 
-    // --- proyectos@ainnovaq.com credentials ---
     private final String proyectosHost;
     private final int    proyectosPort;
     private final String proyectosUsername;
     private final String proyectosPassword;
 
-    // --- saneamiento@ainnovaq.com credentials ---
     private final String saneamientoHost;
     private final int    saneamientoPort;
     private final String saneamientoUsername;
@@ -58,16 +50,10 @@ public class DispatchEmailSender {
         this.saneamientoPassword = saneamientoPassword;
     }
 
-    /** Sends using proyectos@ainnovaq.com by default. */
     public void send(String recipientEmail, String subject, String body) {
         send(recipientEmail, subject, body, null);
     }
 
-    /**
-     * Sends the HTML dispatch email from the selected institutional address.
-     * If senderOverride matches saneamiento@ainnovaq.com it uses those credentials;
-     * otherwise it always falls back to proyectos@ainnovaq.com.
-     */
     public void send(String recipientEmail, String subject, String body, String senderOverride) {
         boolean useSaneamiento = SANEAMIENTO_ADDRESS.equalsIgnoreCase(senderOverride);
 
@@ -106,7 +92,6 @@ public class DispatchEmailSender {
                 recipientEmail, fromAddr, subject, body);
     }
 
-    /** Builds a one-shot JavaMailSender with the given credentials (Hostinger STARTTLS). */
     private JavaMailSender buildSender(String host, int port, String username, String password) {
         JavaMailSenderImpl sender = new JavaMailSenderImpl();
         sender.setHost(host);
@@ -189,7 +174,7 @@ public class DispatchEmailSender {
                                         </p>
                                     </td>
                                 </tr>
-                                
+
                                 <!-- CONTENT -->
                                 <tr>
                                     <td style="padding: 32px;">
@@ -202,7 +187,7 @@ public class DispatchEmailSender {
                                         <p style="font-size: 14px; line-height: 1.6; color: #334155;">
                                             Le informamos que los entregables y documentación técnica correspondientes a su servicio han sido despachados y se encuentran disponibles para su consulta y descarga:
                                         </p>
-                                        
+
                                         <!-- DOCUMENTS BOX -->
                                         <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 18px 24px; margin: 20px 0;">
                                             <p style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: #64748b; margin: 0 0 10px 0;">
@@ -214,7 +199,7 @@ public class DispatchEmailSender {
                                         </div>
 
                                         %s
-                                        
+
                                         <p style="font-size: 13px; line-height: 1.5; color: #64748b; margin-top: 24px; border-top: 1px solid #f1f5f9; padding-top: 16px;">
                                             Si tiene alguna consulta técnica respecto al contenido de los documentos, puede comunicarse con el profesional responsable de su expediente.
                                         </p>
@@ -250,4 +235,3 @@ public class DispatchEmailSender {
                 .replace("'", "&#39;");
     }
 }
-

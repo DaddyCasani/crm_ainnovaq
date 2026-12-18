@@ -24,7 +24,6 @@ public class AlertsController {
         return alertsService.findServicesAtRisk();
     }
 
-    /** Dispatches whose external entity (SUNARP, municipality...) response deadline is overdue or due soon. */
     @GetMapping("/dispatches/at-risk")
     public List<DispatchResponse> findDispatchesAtRisk() {
         return alertsService.findDispatchesAtRisk();

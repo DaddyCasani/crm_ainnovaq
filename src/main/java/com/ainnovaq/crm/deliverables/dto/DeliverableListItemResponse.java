@@ -6,11 +6,6 @@ import com.ainnovaq.crm.deliverables.DeliverableType;
 
 import java.time.Instant;
 
-/**
- * A deliverable as the pipeline board needs it: the usual fields plus where it belongs (service
- * code, customer id and name). The extra fields come from other modules' public services, never
- * from their entities.
- */
 public record DeliverableListItemResponse(
         Long id,
         Long serviceId,

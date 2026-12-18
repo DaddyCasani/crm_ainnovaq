@@ -21,8 +21,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-// No class-level @RequestMapping: the routes live under two different roots
-// (/services/{serviceId}/... and /dispatches/{id}/...), so each method declares its full path.
 @RestController
 @Tag(name = "Dispatches")
 public class DispatchController {
@@ -38,7 +36,7 @@ public class DispatchController {
     @PostMapping("/services/{serviceId}/dispatch")
     public ResponseEntity<DispatchResponse> dispatch(@PathVariable Long serviceId,
                                                        @Valid @RequestBody CreateDispatchRequest request) {
-        // Sending the final documents is only for the service's owner (or an admin).
+
         contractedServiceService.requireOwnerOrAdmin(serviceId);
         DispatchResponse response = dispatchService.dispatch(serviceId, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
@@ -49,11 +47,6 @@ public class DispatchController {
         return dispatchService.findByServiceId(serviceId);
     }
 
-    /**
-     * All dispatches, newest first, optionally only those of one customer (?customerId=).
-     * Lives here and not in customers: a dispatch belongs to this module, and customers
-     * must never depend on dispatches.
-     */
     @GetMapping("/dispatches")
     public PagedResponse<DispatchResponse> findAll(
             @RequestParam(required = false) Long customerId,
@@ -64,7 +57,6 @@ public class DispatchController {
         return dispatchService.findAll(customerId, pageable);
     }
 
-    /** Registers that the external entity answered. No body: the server sets the moment. */
     @PatchMapping("/dispatches/{id}/response-received")
     public DispatchResponse markResponseReceived(@PathVariable Long id) {
         return dispatchService.markResponseReceived(id);

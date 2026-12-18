@@ -17,11 +17,6 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Cross-module "at risk" queries. Lives in its own module so customers does
- * not depend back on contacthistory/contractedservices (that would be a cycle:
- * those two already depend on customers).
- */
 @Service
 public class AlertsService {
 
@@ -59,10 +54,6 @@ public class AlertsService {
         return dispatchService.findAtRisk(atRiskHorizon());
     }
 
-    /**
-     * The single definition of "at risk" for deadline-based alerts: anything already
-     * overdue or due within AT_RISK_BUSINESS_DAYS business days from today.
-     */
     private LocalDate atRiskHorizon() {
         return businessDayCalculator.calculateDueDate(LocalDate.now(clock), AT_RISK_BUSINESS_DAYS);
     }

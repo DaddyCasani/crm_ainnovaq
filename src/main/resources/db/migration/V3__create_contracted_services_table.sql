@@ -1,5 +1,3 @@
--- Contracted Services module: one row per service contracted by a customer.
-
 CREATE TABLE contracted_services (
     id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 

@@ -13,12 +13,6 @@ import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.time.Instant;
 
-/**
- * Without this, Spring Security's default behavior for an unauthenticated
- * request to a protected endpoint is an empty 403 Forbidden. We want a 401
- * (there was no valid credential at all, which is what 401 means) with the
- * same ErrorResponse shape the rest of the API uses.
- */
 @Component
 public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
 

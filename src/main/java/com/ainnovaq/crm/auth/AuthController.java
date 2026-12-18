@@ -22,10 +22,6 @@ public class AuthController {
         this.authService = authService;
     }
 
-    /**
-     * Only public endpoint in the whole API (see SecurityConfig). No
-     * self-registration: users are created by an ADMIN via POST /users.
-     */
     @PostMapping("/login")
     @SecurityRequirements
     @Operation(

@@ -8,11 +8,6 @@ import java.util.List;
 
 public interface HolidayRepository extends JpaRepository<Holiday, Long> {
 
-    /**
-     * Only the dates, in a single query. BusinessDayCalculator loads this once
-     * per calculation and checks membership in memory, instead of running one
-     * query per candidate day.
-     */
     @Query("select h.date from Holiday h")
     List<LocalDate> findAllDates();
 }

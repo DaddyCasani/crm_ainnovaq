@@ -1,8 +1,3 @@
--- Holidays module: Peruvian national holidays used by BusinessDayCalculator
--- to skip non-working days when computing due dates. Seeded here (instead
--- of hardcoded in Java) so next year's dates can be added with a plain
--- INSERT, without touching source code or redeploying.
-
 CREATE TABLE holidays (
     id    BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     date  DATE         NOT NULL UNIQUE,
@@ -11,7 +6,6 @@ CREATE TABLE holidays (
 
 COMMENT ON TABLE holidays IS 'Peruvian national holidays, used to skip non-working days (INNOVAQ CRM)';
 
--- 2026 national holidays (source: gob.pe/feriados, 16 confirmed as of this migration).
 INSERT INTO holidays (date, name) VALUES
     ('2026-01-01', 'Año Nuevo'),
     ('2026-04-02', 'Jueves Santo'),

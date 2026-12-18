@@ -13,11 +13,6 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.Instant;
 
-/**
- * One row = one field that changed on one entity, at one point in time.
- * Deliberately generic (entityName/entityId instead of a Customer FK) so
- * any module can reuse it without audit depending back on them.
- */
 @Entity
 @Table(name = "audit_log")
 @Getter

@@ -7,11 +7,6 @@ import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.Set;
 
-/**
- * Reusable business-day arithmetic, exposed for other modules (e.g. a future
- * Despacho module) to depend on directly. Lives in this module's base
- * package on purpose, so it counts as public API under Spring Modulith.
- */
 @Component
 public class BusinessDayCalculator {
 
@@ -21,11 +16,6 @@ public class BusinessDayCalculator {
         this.holidayRepository = holidayRepository;
     }
 
-    /**
-     * Counts forward from the day AFTER startDate, skipping Sundays and
-     * holidays, until businessDays valid days have been counted. Saturdays
-     * count as business days.
-     */
     public LocalDate calculateDueDate(LocalDate startDate, int businessDays) {
         Set<LocalDate> holidays = new HashSet<>(holidayRepository.findAllDates());
 

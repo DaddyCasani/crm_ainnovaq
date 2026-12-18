@@ -1,6 +1,3 @@
--- Deliverables module: final files (links, not uploads) tied to a
--- contracted service. Google Drive links for now; no file storage.
-
 CREATE TABLE deliverables (
     id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 

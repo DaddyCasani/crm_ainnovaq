@@ -5,7 +5,6 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
-/** Bridges our User entity into Spring Security's own UserDetails model. */
 @Service
 public class CustomUserDetailsService implements UserDetailsService {
 

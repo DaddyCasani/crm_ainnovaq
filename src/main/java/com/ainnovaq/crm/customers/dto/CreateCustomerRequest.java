@@ -9,11 +9,6 @@ import jakarta.validation.constraints.Size;
 
 import java.util.Map;
 
-/**
- * Data the caller must provide to create a new customer.
- * Fields controlled by the server (active, timestamps, commercialNotes)
- * are intentionally NOT part of this request.
- */
 @ValidDocumentNumber
 public record CreateCustomerRequest(
 

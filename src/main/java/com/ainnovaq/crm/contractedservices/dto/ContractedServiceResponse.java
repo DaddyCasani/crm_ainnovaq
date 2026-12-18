@@ -20,11 +20,6 @@ public record ContractedServiceResponse(
         Instant updatedAt
 ) {
 
-    /**
-     * takenByEmail lives in another module's table (users), so the entity cannot
-     * provide it: the caller (ContractedServiceService) looks it up and passes it
-     * in. It is null exactly when nobody has taken the service.
-     */
     public static ContractedServiceResponse from(ContractedService entity, String takenByEmail) {
         return new ContractedServiceResponse(
                 entity.getId(),

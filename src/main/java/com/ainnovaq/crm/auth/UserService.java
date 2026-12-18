@@ -30,9 +30,7 @@ public class UserService {
 
     @Transactional
     public UserResponse create(CreateUserRequest request) {
-        // The email is stored exactly as typed (no case normalization), same as
-        // login compares it. Consequence: "Ana@x.com" and "ana@x.com" count as
-        // different accounts, because the UNIQUE constraint is case-sensitive.
+
         String email = request.email();
 
         if (userRepository.existsByEmail(email)) {
@@ -40,26 +38,18 @@ public class UserService {
                     "A user with email '" + email + "' already exists");
         }
 
-        // Same hashing as the Day 12 seed: BCrypt, never the raw password.
         String passwordHash = passwordEncoder.encode(request.password());
 
         User saved = userRepository.save(new User(email, passwordHash, request.role()));
         return UserResponse.from(saved);
     }
 
-    /**
-     * Soft deactivation, never DELETE: the user's email stays in audit_log
-     * (changedBy) and dispatches (dispatchedBy), and those rows keep meaning.
-     * Idempotent, like customers: asking for the state it already has is a no-op.
-     */
     @Transactional
     public UserResponse changeStatus(Long id, ChangeUserStatusRequest request) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "No user found with id " + id));
 
-        // An ADMIN who deactivates themselves is locked out immediately, and if
-        // they were the last ADMIN nobody could manage users anymore.
         String currentEmail = SecurityContextHolder.getContext().getAuthentication().getName();
         if (!request.active() && user.getEmail().equals(currentEmail)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -74,11 +64,6 @@ public class UserService {
         return UserResponse.from(userRepository.saveAndFlush(user));
     }
 
-    /**
-     * Public API for other modules: the JWT only carries the email, but some
-     * columns (e.g. contracted_services.taken_by_user_id) store the user id.
-     * Returns a plain Long so callers never touch the User entity.
-     */
     @Transactional(readOnly = true)
     public Long findIdByEmail(String email) {
         return userRepository.findByEmail(email)
@@ -87,11 +72,6 @@ public class UserService {
                         "No user found with email " + email));
     }
 
-    /**
-     * Public API for other modules (assigning a service): the email of an ACTIVE user.
-     * 404 if the id does not exist, 409 if the account is deactivated: work must not be
-     * handed to someone who can no longer log in.
-     */
     @Transactional(readOnly = true)
     public String findActiveEmailById(Long id) {
         User user = userRepository.findById(id)
@@ -104,15 +84,10 @@ public class UserService {
         return user.getEmail();
     }
 
-    /**
-     * Public API for other modules: id -> email for a whole batch in ONE query
-     * (WHERE id IN (...)), so a page of 20 services needs 1 lookup, not 20.
-     * Unknown ids are simply absent from the map.
-     */
     @Transactional(readOnly = true)
     public Map<Long, String> findEmailsByIds(Collection<Long> ids) {
         if (ids.isEmpty()) {
-            return Map.of(); // skip the query: "IN ()" has nothing to look for
+            return Map.of();
         }
         return userRepository.findAllById(ids).stream()
                 .collect(Collectors.toMap(User::getId, User::getEmail));

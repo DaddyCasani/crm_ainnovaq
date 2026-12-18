@@ -26,12 +26,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/**
- * No class-level prefix on purpose: creating/listing is nested under a service
- * (/services/{serviceId}/deliverables) but changing the status addresses the
- * deliverable directly (/deliverables/{id}/status), so each method declares
- * its full path.
- */
 @RestController
 @Tag(name = "Deliverables")
 public class DeliverableController {
@@ -58,10 +52,6 @@ public class DeliverableController {
         return deliverableService.findByServiceId(serviceId);
     }
 
-    /**
-     * Every deliverable of every service, newest first, optionally one status (?status=). Feeds
-     * the pipeline board: one call per column, each with its own totalElements for the counter.
-     */
     @GetMapping("/deliverables")
     public PagedResponse<DeliverableListItemResponse> findAll(
             @RequestParam(required = false) DeliverableStatus status,

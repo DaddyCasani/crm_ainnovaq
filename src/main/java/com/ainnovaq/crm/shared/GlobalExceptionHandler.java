@@ -15,16 +15,11 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.Instant;
 import java.util.stream.Collectors;
 
-/**
- * Catches exceptions from every controller and shapes them all into the same
- * ErrorResponse, instead of each one producing a different JSON structure.
- */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    /** Covers every business error we already throw today (404, 409, 400 from Services). */
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ErrorResponse> handleResponseStatusException(ResponseStatusException ex,
                                                                         HttpServletRequest request) {
@@ -39,7 +34,6 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(statusCode).body(body);
     }
 
-    /** Covers @Valid failures on request DTOs. Collapses Spring's nested "errors" array into one readable line. */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidationException(MethodArgumentNotValidException ex,
                                                                      HttpServletRequest request) {
@@ -57,11 +51,6 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(body);
     }
 
-    /**
-     * Thrown by @PreAuthorize when the logged-in user lacks the required role.
-     * Must be declared explicitly: otherwise the catch-all below would swallow
-     * it and answer 500 instead of 403.
-     */
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex,
                                                               HttpServletRequest request) {
@@ -75,11 +64,6 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
     }
 
-    /**
-     * Catch-all for anything unexpected. The real exception is logged server-side
-     * for debugging, but the response never includes stack traces or internal
-     * details -- same information-leak concern we fixed on Day 2.
-     */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleUnexpectedException(Exception ex, HttpServletRequest request) {
         log.error("Unexpected error handling request {}", request.getRequestURI(), ex);

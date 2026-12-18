@@ -8,11 +8,6 @@ import jakarta.validation.constraints.Size;
 
 import java.util.Map;
 
-/**
- * Data the caller may provide to update an existing customer via PATCH.
- * Every field is optional: a null field means "leave it unchanged", not
- * "clear it out".
- */
 public record UpdateCustomerRequest(
 
         DocumentType documentType,

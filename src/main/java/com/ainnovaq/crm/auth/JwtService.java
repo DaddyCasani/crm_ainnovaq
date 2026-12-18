@@ -13,7 +13,6 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
 
-/** Generates and validates JWTs. The secret never lives in code -- it's read from JWT_SECRET. */
 @Component
 public class JwtService {
 

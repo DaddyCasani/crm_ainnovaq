@@ -93,9 +93,6 @@ public class CustomerService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "No customer found with id " + id));
 
-        // Capture old values BEFORE mutating. Hibernate @PostUpdate cannot do
-        // this cheaply: by the time it fires, the entity already holds the
-        // new values, and the callback does not receive the previous snapshot.
         if (request.documentType() != null) {
             recordIfChanged(id, "documentType", customer.getDocumentType(), request.documentType());
             customer.setDocumentType(request.documentType());
@@ -187,30 +184,20 @@ public class CustomerService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "No customer found with id " + id));
 
-        // Idempotente a propósito: si ya está en el estado pedido, no hay
-        // nada que escribir. Devolvemos el estado actual tal cual, sin UPDATE.
         if (customer.isActive() == request.active()) {
             return CustomerResponse.from(customer);
         }
 
-        // Same pattern as update(): record BEFORE mutating, while the entity
-        // still holds the old value. AuditService stringifies booleans as
-        // "true"/"false" and takes changedBy from the authenticated user.
         recordIfChanged(id, "active", customer.isActive(), request.active());
         customer.setActive(request.active());
         Customer saved = customerRepository.saveAndFlush(customer);
         return CustomerResponse.from(saved);
     }
 
-    /**
-     * Public API for other modules: id -> legal name for a whole batch in ONE query
-     * (WHERE id IN (...)), so a page of 20 deliverables needs 1 lookup, not 20.
-     * Unknown ids are simply absent from the map.
-     */
     @Transactional(readOnly = true)
     public Map<Long, String> findLegalNamesByIds(Collection<Long> ids) {
         if (ids.isEmpty()) {
-            return Map.of(); // skip the query: "IN ()" has nothing to look for
+            return Map.of();
         }
         return customerRepository.findAllById(ids).stream()
                 .collect(Collectors.toMap(Customer::getId, Customer::getLegalName));
@@ -218,7 +205,7 @@ public class CustomerService {
 
     @Transactional(readOnly = true)
     public List<AuditLogResponse> findAuditLog(Long id) {
-        findById(id); // 404 if the customer does not exist
+        findById(id);
         return auditService.findByEntity(AuditService.CUSTOMER_ENTITY, id);
     }
 

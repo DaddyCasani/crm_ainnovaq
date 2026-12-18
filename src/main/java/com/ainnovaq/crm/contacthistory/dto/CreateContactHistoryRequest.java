@@ -7,11 +7,6 @@ import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
 
-/**
- * Data needed to log a contact interaction for a customer. customerId is NOT
- * here: it comes from the URL path (/customers/{customerId}/contact-history),
- * not from the body - the resource is already scoped to a customer.
- */
 public record CreateContactHistoryRequest(
 
         @NotNull(message = "channel is required")
@@ -23,7 +18,6 @@ public record CreateContactHistoryRequest(
 
         String detail,
 
-        /** Optional: if not sent, the service defaults it to Instant.now(). */
         Instant contactDate
 ) {
 }

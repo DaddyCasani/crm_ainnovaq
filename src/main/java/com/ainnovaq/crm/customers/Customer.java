@@ -21,10 +21,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Customer record. Maps to the "customers" table created in
- * V1__create_customers_table.sql.
- */
 @Entity
 @Table(name = "customers")
 @Getter
@@ -107,7 +103,6 @@ public class Customer {
     @Setter(AccessLevel.NONE)
     private Instant updatedAt;
 
-    /** Constructor for creating a new customer with the required fields. */
     public Customer(DocumentType documentType, String documentNumber, String legalName,
                      OriginChannel originChannel) {
         this.documentType = documentType;

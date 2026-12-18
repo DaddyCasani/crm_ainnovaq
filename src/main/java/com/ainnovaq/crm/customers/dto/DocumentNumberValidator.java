@@ -3,17 +3,12 @@ package com.ainnovaq.crm.customers.dto;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 
-/**
- * DNI: exactly 8 digits.
- * RUC: exactly 11 digits.
- * CE (carné de extranjería): 9 to 12 alphanumeric characters.
- */
 public class DocumentNumberValidator implements ConstraintValidator<ValidDocumentNumber, CreateCustomerRequest> {
 
     @Override
     public boolean isValid(CreateCustomerRequest request, ConstraintValidatorContext context) {
         if (request == null || request.documentType() == null || request.documentNumber() == null) {
-            // Let @NotNull/@NotBlank on the individual fields report missing values.
+
             return true;
         }
 

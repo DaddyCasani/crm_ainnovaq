@@ -7,11 +7,6 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import org.springframework.context.annotation.Configuration;
 
-/**
- * OpenAPI 3 document + JWT Bearer scheme for Swagger UI's Authorize button.
- * After POST /auth/login, paste the token there (without the word "Bearer");
- * Swagger then sends Authorization on every Try it out.
- */
 @Configuration
 @OpenAPIDefinition(
         info = @Info(

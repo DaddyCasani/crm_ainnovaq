@@ -53,19 +53,17 @@ public class ContractedServiceController {
     @PatchMapping("/{id}/status")
     public ContractedServiceResponse changeStatus(@PathVariable Long id,
                                                     @Valid @RequestBody UpdateServiceStatusRequest request) {
-        // Only the owner or an admin may move a service forward (or cancel it).
+
         contractedServiceService.requireOwnerOrAdmin(id);
         return contractedServiceService.changeStatus(id, request.status());
     }
 
-    /** ADMIN only: gives the service to a user (or takes it from one and gives it to another). */
     @PatchMapping("/{id}/assign")
     @PreAuthorize("hasRole('ADMIN')")
     public ContractedServiceResponse assign(@PathVariable Long id, @Valid @RequestBody AssignServiceRequest request) {
         return contractedServiceService.assign(id, request.userId());
     }
 
-    /** No body: who takes it is always the authenticated user, never a client-supplied id. */
     @PatchMapping("/{id}/take")
     public ContractedServiceResponse take(@PathVariable Long id) {
         return contractedServiceService.take(id);

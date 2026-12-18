@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** User management. Every endpoint (list, create, status) is ADMIN-only. */
 @RestController
 @RequestMapping("/users")
 @Tag(name = "Users")
@@ -46,8 +45,6 @@ public class UserController {
         return userService.changeStatus(id, request);
     }
 
-    // Default order by id: without any sort, Postgres gives no guarantee of
-    // row order, so consecutive pages could repeat or skip users.
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
     public PagedResponse<UserResponse> findAll(@RequestParam(required = false) String search,

@@ -15,20 +15,11 @@ import java.util.Set;
 public interface ContractedServiceRepository
         extends JpaRepository<ContractedService, Long>, JpaSpecificationExecutor<ContractedService> {
 
-    /** Used to build the next code: counts how many services were created this year. */
     long countByCodeStartingWith(String codePrefix);
 
     List<ContractedService> findByStatusInAndPromisedDateLessThanEqual(
             Collection<ServiceStatus> statuses, LocalDate promisedDate);
 
-    /**
-     * Atomic "take if free": a single UPDATE that only matches while nobody has
-     * taken the service. Postgres returns how many rows changed (1 = taken now,
-     * 0 = already taken or missing). Doing "read, check, save" in Java instead
-     * would let two simultaneous requests both see "free" and the last silently win.
-     * A bulk UPDATE skips @UpdateTimestamp, so updatedAt is set here by hand.
-     * clearAutomatically drops stale cached entities so the next read hits the DB.
-     */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update ContractedService s set s.takenByUserId = :userId, s.updatedAt = :now "
             + "where s.id = :id and s.takenByUserId is null")

@@ -20,17 +20,9 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.util.Arrays;
 import java.util.List;
 
-/**
- * Every endpoint requires a valid JWT except /auth/login. Per-role rules are
- * declared on the endpoints themselves with @PreAuthorize (enabled by
- * @EnableMethodSecurity); endpoints without it are open to any logged-in user. No
- * AuthenticationManager/DaoAuthenticationProvider here: AuthService checks
- * the password directly with PasswordEncoder.matches, which is simpler than
- * wiring Spring Security's full authentication flow for just a login endpoint.
- */
 @Configuration
 @EnableWebSecurity
-// Without this, @PreAuthorize on controller methods is silently ignored.
+
 @EnableMethodSecurity
 public class SecurityConfig {
 
@@ -46,8 +38,7 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-                // CSRF protects cookie/session-based browser auth; this API is stateless
-                // (JWT in a header, no cookies), so there's no session to forge requests against.
+
                 .csrf(csrf -> csrf.disable())
                 .cors(Customizer.withDefaults())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -59,8 +50,7 @@ public class SecurityConfig {
                                 "/v3/api-docs",
                                 "/v3/api-docs/**"
                         ).permitAll()
-                        // Tracking link from the dispatch email (see TrackingLinkController).
-                        // "/r/*" = exactly ONE segment after /r/ (the token); no "**", so nothing else opens up.
+
                         .requestMatchers(HttpMethod.GET, "/r/*").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(jwtAuthenticationEntryPoint))
@@ -69,11 +59,6 @@ public class SecurityConfig {
         return http.build();
     }
 
-    /**
-     * Browsers block JS from calling the API on a different origin unless CORS
-     * headers allow it. Origins are configured via APP_CORS_ORIGINS (comma-separated,
-     * supporting wildcard patterns such as https://*.workers.dev).
-     */
     @Bean
     public CorsConfigurationSource corsConfigurationSource(
             @Value("${app.cors.allowed-origins:http://localhost:3000}") String allowedOrigins

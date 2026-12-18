@@ -6,11 +6,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-/**
- * Data an ADMIN provides to create a user. This is the ONLY place the
- * password exists as plain text: UserService hashes it with BCrypt before
- * anything is saved, and no response DTO has a password field at all.
- */
 public record CreateUserRequest(
 
         @NotBlank(message = "email is required")
@@ -26,7 +21,6 @@ public record CreateUserRequest(
         Role role
 ) {
 
-    /** Records print every field in toString(); keep the password out of any log line. */
     @Override
     public String toString() {
         return "CreateUserRequest[email=" + email + ", password=***, role=" + role + "]";

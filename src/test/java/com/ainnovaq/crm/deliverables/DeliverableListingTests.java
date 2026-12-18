@@ -25,17 +25,9 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * GET /deliverables: each item must carry the service code and customer name of ITS deliverable,
- * the status filter must filter, the order must be newest first, and, the point of the batch
- * lookups, the number of SQL statements must not grow with the page size (no N+1).
- *
- * Runs against the dev database: everything it creates is deleted afterwards.
- */
 @SpringBootTest
 class DeliverableListingTests {
 
-    // Existing customers in the dev database.
     private static final long CUSTOMER_A = 2L;
     private static final long CUSTOMER_B = 3L;
 
@@ -62,7 +54,7 @@ class DeliverableListingTests {
     void cleanUp() {
         entityManagerFactory.unwrap(SessionFactory.class).getStatistics().setStatisticsEnabled(false);
         for (Long serviceId : createdServiceIds) {
-            // deliverables are deleted by the ON DELETE CASCADE of their service
+
             jdbcTemplate.update("DELETE FROM contracted_services WHERE id = ?", serviceId);
         }
     }
@@ -107,7 +99,7 @@ class DeliverableListingTests {
         assertThat(pendingColumn.content()).extracting(DeliverableListItemResponse::status)
                 .containsOnly(DeliverableStatus.PENDING_GENERATION);
         assertThat(ids(pendingColumn)).contains(pending.id()).doesNotContain(inReview.id());
-        // the column counter is totalElements, so it must match what the filter matched
+
         assertThat(reviewColumn.totalElements()).isEqualTo(reviewColumn.content().size());
     }
 
@@ -126,8 +118,7 @@ class DeliverableListingTests {
 
     @Test
     void queryCountDoesNotGrowWithThePageSize() {
-        // 12 services, one deliverable each, alternating customers: a page of 3 spans 3 services
-        // and a page of 12 spans 12. One-by-one lookups would cost far more for the big page.
+
         for (int i = 0; i < 12; i++) {
             newDeliverable(newService(i % 2 == 0 ? CUSTOMER_A : CUSTOMER_B).id());
         }
@@ -147,7 +138,7 @@ class DeliverableListingTests {
         assertThat(small.content()).hasSize(3);
         assertThat(big.content()).hasSize(12);
         assertThat(bigPageStatements).isEqualTo(smallPageStatements);
-        // page + count + services + customers
+
         assertThat(bigPageStatements).isLessThanOrEqualTo(4);
     }
 

@@ -20,19 +20,11 @@ import java.time.ZoneId;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Proves that business dates come from the injected Clock (Lima), not from the server's own
- * clock/zone. Runs against the dev database, so the row it creates is deleted afterwards.
- */
 @SpringBootTest
 class BusinessClockTests {
 
     private static final ZoneId LIMA = ZoneId.of("America/Lima");
 
-    /**
-     * Friday 9 Oct 2026, 8 p.m. in Lima = Saturday 10 Oct, 01:00 in UTC.
-     * The "wrong" calendar day (UTC) and the right one (Lima) are different days.
-     */
     @TestConfiguration
     static class FixedClockConfig {
         @Bean
@@ -63,8 +55,6 @@ class BusinessClockTests {
                 new CreateContractedServiceRequest(2L, "Business clock test service", 1));
         createdServiceId = created.id();
 
-        // 1 business day after Friday 9 Oct is Saturday 10 Oct (Saturdays count).
-        // If the code had used the UTC date (Saturday), the result would be Monday 12 Oct.
         assertThat(created.promisedDate()).isEqualTo(LocalDate.of(2026, 10, 10));
         assertThat(created.code()).startsWith("SRV-2026-");
     }

@@ -17,10 +17,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * Edit / delete of a deliverable's file, with the repository mocked: no database.
- * SENT and SIGNED cannot be rewritten or removed: they are what the client already received.
- */
 class DeliverableCrudTests {
 
     private static final long ID = 7L;

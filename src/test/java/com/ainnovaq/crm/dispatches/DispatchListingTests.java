@@ -26,17 +26,9 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * GET /dispatches?customerId= : the customer filter must return only the dispatches of that
- * customer's services (a dispatch only knows its serviceId), newest first, and an unknown
- * customer must give an empty page, not an error.
- *
- * Runs against the dev database: everything it creates is deleted afterwards.
- */
 @SpringBootTest
 class DispatchListingTests {
 
-    // Existing customers in the dev database.
     private static final long CUSTOMER_A = 2L;
     private static final long CUSTOMER_B = 3L;
 
@@ -67,7 +59,7 @@ class DispatchListingTests {
     void cleanUp() {
         SecurityContextHolder.clearContext();
         for (Long serviceId : createdServiceIds) {
-            // dispatches reference the service with ON DELETE RESTRICT; deliverables cascade.
+
             jdbcTemplate.update("DELETE FROM dispatches WHERE service_id = ?", serviceId);
             jdbcTemplate.update("DELETE FROM contracted_services WHERE id = ?", serviceId);
         }
@@ -84,7 +76,7 @@ class DispatchListingTests {
 
         assertThat(idsOfA).contains(firstOfA.id(), secondOfA.id()).doesNotContain(ofB.id());
         assertThat(idsOfB).contains(ofB.id()).doesNotContain(firstOfA.id(), secondOfA.id());
-        // Newest first: the one created last comes before the one created first.
+
         assertThat(idsOfA.indexOf(secondOfA.id())).isLessThan(idsOfA.indexOf(firstOfA.id()));
     }
 
@@ -101,14 +93,11 @@ class DispatchListingTests {
         DispatchResponse first = dispatchFor(CUSTOMER_A);
         DispatchResponse second = dispatchFor(CUSTOMER_A);
 
-        // Each dispatch has its own token, and it is the one saved in the database
-        // (the same one the email's /r/{token} link carries).
         assertThat(first.trackingToken()).isNotNull().isNotEqualTo(second.trackingToken());
         String stored = jdbcTemplate.queryForObject(
                 "SELECT tracking_token::text FROM dispatches WHERE id = ?", String.class, first.id());
         assertThat(first.trackingToken().toString()).isEqualTo(stored);
 
-        // The listing (what the frontend reads) carries it too.
         DispatchResponse listed = dispatchService.findAll(CUSTOMER_A, NEWEST_FIRST).content().stream()
                 .filter(dispatch -> dispatch.id().equals(first.id()))
                 .findFirst()

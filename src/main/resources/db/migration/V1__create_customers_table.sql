@@ -1,9 +1,3 @@
--- Main table of the Customers module (customer record).
---
--- Convention for "catalog" columns (document_type, origin_channel):
--- VARCHAR + CHECK instead of a native Postgres ENUM, so new values can be
--- added later with a simple ALTER TABLE.
-
 CREATE TABLE customers (
     id                BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 

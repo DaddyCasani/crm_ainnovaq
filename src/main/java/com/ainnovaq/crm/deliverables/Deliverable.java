@@ -16,11 +16,6 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.Instant;
 
-/**
- * A final file delivered for a contracted service (plan, render, legal
- * file, etc.), stored as a link (Google Drive) -- not an uploaded file.
- * Maps to the "deliverables" table created in V5__create_deliverables_table.sql.
- */
 @Entity
 @Table(name = "deliverables")
 @Getter

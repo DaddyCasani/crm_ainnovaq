@@ -1,6 +1,3 @@
--- Dispatches module: record of each email dispatch of deliverables for a
--- contracted service. Closes the CRM cycle (contract -> deliverables -> dispatch).
-
 CREATE TABLE dispatches (
     id                BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 

@@ -16,11 +16,6 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.Instant;
 
-/**
- * A system user who can log in. Maps to the "users" table created in
- * V7__create_users_table.sql. No public registration: rows are created
- * manually (seed data today, an admin-only endpoint later).
- */
 @Entity
 @Table(name = "users")
 @Getter
@@ -37,7 +32,6 @@ public class User {
     @Column(name = "email", nullable = false, unique = true, length = 150)
     private String email;
 
-    /** BCrypt hash, never the raw password. */
     @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
 

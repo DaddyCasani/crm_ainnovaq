@@ -51,16 +51,9 @@ public class DispatchService {
         this.publicBaseUrl = publicBaseUrl;
     }
 
-    /**
-     * Touches two tables (dispatches + contracted_services), so it MUST be
-     * transactional: if saving the Dispatch failed after the service's status
-     * was already changed to DELIVERED, we'd end up with a service marked as
-     * delivered with no record of what was ever sent. @Transactional makes
-     * Spring roll back both changes together if anything fails.
-     */
     @Transactional
     public DispatchResponse dispatch(Long serviceId, CreateDispatchRequest request) {
-        ContractedServiceResponse service = contractedServiceService.findById(serviceId); // 404 if missing
+        ContractedServiceResponse service = contractedServiceService.findById(serviceId);
 
         if (service.status() != ServiceStatus.READY_FOR_DELIVERY) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -94,28 +87,18 @@ public class DispatchService {
                 sentDocuments,
                 DispatchStatus.SENT
         );
-        // The JWT filter already put the logged-in user's email into the
-        // SecurityContext for this request; getName() returns that email
-        // (it's the "username" our JwtAuthenticationFilter set as principal).
+
         dispatchEntity.setDispatchedBy(SecurityContextHolder.getContext().getAuthentication().getName());
 
-        // Optional external deadline (SUNARP, municipality...). Same calculator and same "today"
-        // as ContractedServiceService.create(); no days in the request = null = not applicable.
         if (request.responseDeadlineDays() != null) {
             dispatchEntity.setResponseDeadlineDate(
                     businessDayCalculator.calculateDueDate(LocalDate.now(clock), request.responseDeadlineDays()));
         }
         Dispatch saved = dispatchRepository.save(dispatchEntity);
 
-        // Same transaction as the Dispatch save above: all three changes
-        // (dispatch row, deliverables -> SENT, service -> DELIVERED) succeed or fail together.
         deliverableService.markAsSent(request.deliverableIds());
         contractedServiceService.markAsDelivered(serviceId);
 
-        // The email goes LAST on purpose. Sending an email cannot be rolled back, so it must
-        // happen only after every database write above succeeded: if any of them throws, the
-        // client never receives an email about a dispatch that does not exist.
-        // (It still runs before the commit itself; see the technical debt notes.)
         String body = buildEmailBody(sentDocuments, saved);
         dispatchEmailSender.send(request.recipientEmail(), subject, body, request.senderEmail());
 
@@ -124,7 +107,7 @@ public class DispatchService {
 
     @Transactional(readOnly = true)
     public List<DispatchResponse> findByServiceId(Long serviceId) {
-        contractedServiceService.findById(serviceId); // 404 instead of ambiguous empty list
+        contractedServiceService.findById(serviceId);
 
         return dispatchRepository.findByServiceIdOrderByDispatchedAtDesc(serviceId)
                 .stream()
@@ -132,12 +115,6 @@ public class DispatchService {
                 .toList();
     }
 
-    /**
-     * Dispatches of ALL services, optionally only those of one customer. A dispatch only knows its
-     * serviceId, so the customer filter asks the contractedservices module (through its public
-     * service, never its repository) for that customer's service ids first. A customer with no
-     * services, or an unknown one, gives an empty page (no 404), like GET /services?customerId=.
-     */
     @Transactional(readOnly = true)
     public PagedResponse<DispatchResponse> findAll(Long customerId, Pageable pageable) {
         Page<Dispatch> page;
@@ -145,7 +122,7 @@ public class DispatchService {
             page = dispatchRepository.findAll(pageable);
         } else {
             List<Long> serviceIds = contractedServiceService.findIdsByCustomerId(customerId);
-            // Skip the query when there is nothing to match: an empty IN () is pointless work.
+
             page = serviceIds.isEmpty()
                     ? Page.empty(pageable)
                     : dispatchRepository.findByServiceIdIn(serviceIds, pageable);
@@ -153,12 +130,6 @@ public class DispatchService {
         return PagedResponse.from(page, DispatchResponse::from);
     }
 
-    /**
-     * Registers that the external entity (SUNARP, municipality...) answered this dispatch.
-     * Only the FIRST registration counts: marking it again changes nothing and returns the
-     * dispatch as it was (idempotent 200). A dispatch with no external deadline has nothing
-     * to be answered, so it cannot be marked.
-     */
     @Transactional
     public DispatchResponse markResponseReceived(Long id) {
         Dispatch existing = dispatchRepository.findById(id)
@@ -170,18 +141,11 @@ public class DispatchService {
                     "Este despacho no tiene plazo de respuesta externo, no hay respuesta que registrar");
         }
 
-        // Returns 0 when it was already registered: fine, we just return the stored state.
         dispatchRepository.markResponseReceived(id, Instant.now());
 
-        // The bulk UPDATE cleared the persistence context, so this reads the fresh row.
         return DispatchResponse.from(dispatchRepository.findById(id).orElseThrow());
     }
 
-    /**
-     * Dispatches waiting on an external entity whose response deadline is overdue or on/before
-     * the given horizon. The horizon is chosen by the caller (AlertsService) so all alerts share
-     * one definition of "at risk".
-     */
     @Transactional(readOnly = true)
     public List<DispatchResponse> findAtRisk(LocalDate horizon) {
         return dispatchRepository.findWithResponseDeadlineOnOrBefore(horizon)
@@ -190,12 +154,6 @@ public class DispatchService {
                 .toList();
     }
 
-    /**
-     * Resolves a tracking link: records the FIRST access (later ones change nothing)
-     * and returns the URL to redirect to. Anything that cannot lead to a redirect
-     * (malformed token, unknown token, dispatch without a Drive URL) gives the SAME
-     * 404, so whoever probes tokens blindly cannot tell those cases apart.
-     */
     @Transactional
     public String registerAccessAndGetDestination(String rawToken) {
         UUID token = parseToken(rawToken);
@@ -204,11 +162,10 @@ public class DispatchService {
 
         String destination = dispatchEntity.getDriveFolderUrl();
         if (destination == null) {
-            // Nothing was actually delivered through this link: do not count it as an access.
+
             throw trackingLinkNotFound();
         }
 
-        // Returns 0 when it was already set (a previous access): that is fine, just ignore it.
         dispatchRepository.markFirstAccess(token, Instant.now());
         return destination;
     }
@@ -225,11 +182,6 @@ public class DispatchService {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "El enlace no existe o ya no está disponible");
     }
 
-    /**
-     * The email never contains the Drive URL itself: it carries our tracking link,
-     * which records the first access and then redirects to Drive. The link is only
-     * included when the dispatch HAS a Drive URL (otherwise /r/{token} would be a 404).
-     */
     private String buildEmailBody(List<SentDocument> sentDocuments, Dispatch savedDispatch) {
         StringBuilder body = new StringBuilder("Documentos adjuntos:\n");
         for (SentDocument document : sentDocuments) {

@@ -26,11 +26,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/**
- * The ownership rule, with the collaborators mocked: no database, no Spring context.
- * Rule: acting on a service (mark ready, cancel, dispatch) is only for its owner or an ADMIN,
- * and a service nobody has taken cannot be acted on by anyone.
- */
 class ServiceOwnershipTests {
 
     private static final long SERVICE_ID = 10L;

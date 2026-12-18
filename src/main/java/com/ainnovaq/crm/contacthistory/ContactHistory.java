@@ -16,15 +16,6 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.Instant;
 
-/**
- * A single logged contact interaction with a customer. Maps to the
- * "contact_history" table created in V2__create_contact_history_table.sql.
- *
- * customerId is a raw foreign key (Long), NOT a @ManyToOne relation: this
- * module stays independent of the Customer JPA entity. If we need customer
- * data, we ask CustomerService explicitly instead of letting Hibernate load
- * it automatically across the module boundary.
- */
 @Entity
 @Table(name = "contact_history")
 @Getter
@@ -51,11 +42,9 @@ public class ContactHistory {
     @Column(name = "detail", columnDefinition = "text")
     private String detail;
 
-    /** Business date: when the contact actually happened (can be backfilled). */
     @Column(name = "contact_date", nullable = false)
     private Instant contactDate;
 
-    /** Audit date: when this row was inserted. Hibernate-managed, never set by hand. */
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     @Setter(AccessLevel.NONE)

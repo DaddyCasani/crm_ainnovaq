@@ -24,9 +24,7 @@ public class ContactHistoryService {
 
     @Transactional
     public ContactHistoryResponse create(Long customerId, CreateContactHistoryRequest request) {
-        // Reutilizamos CustomerService.findById: si el cliente no existe, ya
-        // lanza el 404 con el mismo mensaje/patrón que usa el resto de la API.
-        // No duplicamos esa lógica aquí ni tocamos CustomerRepository directo.
+
         customerService.findById(customerId);
 
         ContactHistory contactHistory = new ContactHistory(customerId, request.channel(), request.summary());
@@ -39,8 +37,7 @@ public class ContactHistoryService {
 
     @Transactional(readOnly = true)
     public List<ContactHistoryResponse> findByCustomerId(Long customerId) {
-        // Mismo chequeo de existencia que en create(): un cliente inexistente
-        // da 404, no una lista vacía ambigua.
+
         customerService.findById(customerId);
 
         return contactHistoryRepository.findByCustomerIdOrderByContactDateDesc(customerId)
@@ -60,7 +57,7 @@ public class ContactHistoryService {
         ContactHistory contactHistory = contactHistoryRepository.findById(id)
                 .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
                         org.springframework.http.HttpStatus.NOT_FOUND, "Contact history not found"));
-        
+
         if (!contactHistory.getCustomerId().equals(customerId)) {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.BAD_REQUEST, "Contact history does not belong to this customer");
@@ -83,7 +80,7 @@ public class ContactHistoryService {
         ContactHistory contactHistory = contactHistoryRepository.findById(id)
                 .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
                         org.springframework.http.HttpStatus.NOT_FOUND, "Contact history not found"));
-        
+
         if (!contactHistory.getCustomerId().equals(customerId)) {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.BAD_REQUEST, "Contact history does not belong to this customer");

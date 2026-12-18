@@ -5,11 +5,6 @@ import org.springframework.data.domain.Page;
 import java.util.List;
 import java.util.function.Function;
 
-/**
- * Stable pagination envelope for list endpoints. Hides Spring Data's
- * Page JSON (pageable, duplicated sort, first/last/empty flags) so the
- * frontend contract stays small if Spring changes PageImpl later.
- */
 public record PagedResponse<T>(
         List<T> content,
         int page,
