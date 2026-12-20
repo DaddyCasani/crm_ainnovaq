@@ -58,13 +58,24 @@ async function getRuntimeEnvVar(name: string): Promise<string | undefined> {
 }
 
 async function loadCredentials(): Promise<ServiceAccountCredentials> {
+  let parseFailureReason: string | null = null;
+  let cfKeys: string[] = [];
+  try {
+    const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+    const ctx = await getCloudflareContext({ async: true });
+    cfKeys = Object.keys((ctx?.env as Record<string, unknown>) || {});
+  } catch {
+    // ignore outside Cloudflare
+  }
+
   const inlineJson = await getRuntimeEnvVar("GOOGLE_SERVICE_ACCOUNT_JSON");
   if (inlineJson) {
     try {
       return normalizeServiceAccountCredentials(
         JSON.parse(inlineJson) as ServiceAccountCredentials
       );
-    } catch (err) {
+    } catch (err: any) {
+      parseFailureReason = err?.message || "JSON inválido";
       console.error("Error parsing GOOGLE_SERVICE_ACCOUNT_JSON:", err);
     }
   }
@@ -102,8 +113,15 @@ async function loadCredentials(): Promise<ServiceAccountCredentials> {
     }
   }
 
+  const diag = [
+    parseFailureReason ? `parseError=${parseFailureReason}` : null,
+    cfKeys.length > 0 ? `cfKeys=${cfKeys.join(",")}` : null,
+  ]
+    .filter(Boolean)
+    .join(" | ");
+
   throw new Error(
-    "No se encontraron credenciales de Google Service Account (GOOGLE_SERVICE_ACCOUNT_JSON o google-service-account.json)."
+    `No se encontraron credenciales de Google Service Account (GOOGLE_SERVICE_ACCOUNT_JSON o google-service-account.json).${diag ? ` [${diag}]` : ""}`
   );
 }
 
