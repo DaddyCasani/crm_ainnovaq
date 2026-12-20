@@ -600,6 +600,13 @@ export function ServicesTable({ status: initialStatus }: { status?: ServiceStatu
         initialCustomerId={deliverableService?.customerId}
         open={deliverableService !== null}
         onOpenChange={(v) => !v && setDeliverableService(null)}
+        onSuccess={() => {
+          const serviceToDispatch = deliverableService;
+          setDeliverableService(null);
+          if (serviceToDispatch) {
+            setDispatchService(serviceToDispatch);
+          }
+        }}
       />
     </>
   );

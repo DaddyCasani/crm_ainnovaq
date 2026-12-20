@@ -260,6 +260,13 @@ export function CustomerServicesTab({
         initialCustomerId={customerId}
         open={deliverableService !== null}
         onOpenChange={(v) => !v && setDeliverableService(null)}
+        onSuccess={() => {
+          const serviceToDispatch = deliverableService;
+          setDeliverableService(null);
+          if (serviceToDispatch) {
+            setDispatchService(serviceToDispatch);
+          }
+        }}
       />
 
       {/* DETALLES DEL SERVICIO */}

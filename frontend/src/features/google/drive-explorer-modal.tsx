@@ -118,7 +118,17 @@ export function DriveExplorerModal({
         throw new Error(err.error || "No se pudo cargar la carpeta de Drive.");
       }
       const data: DriveApiResponse = await res.json();
-      setItems(data.items || []);
+      const loadedItems = data.items || [];
+      setItems(loadedItems);
+      if (multiSelect && mode === "file") {
+        const preselected = new Map<string, DriveApiItem>();
+        for (const item of loadedItems) {
+          if (!item.isFolder) {
+            preselected.set(item.id, item);
+          }
+        }
+        setSelectedMultiple(preselected);
+      }
       if (data.currentFolder?.id) {
         setHistory((prev) => {
           const updated = prev.map((entry, idx) =>

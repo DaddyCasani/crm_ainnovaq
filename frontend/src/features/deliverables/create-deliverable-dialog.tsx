@@ -64,12 +64,14 @@ export function CreateDeliverableDialog({
   trigger,
   open: controlledOpen,
   onOpenChange: controlledOnOpenChange,
+  onSuccess,
 }: {
   initialServiceId?: number;
   initialCustomerId?: number;
   trigger?: React.ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  onSuccess?: (serviceId: number) => void;
 } = {}) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -281,7 +283,9 @@ export function CreateDeliverableDialog({
         queryClient.invalidateQueries({ queryKey: serviceKeys.all }),
       ]);
 
+      const savedServiceId = selectedService.id;
       handleOpenChange(false);
+      onSuccess?.(savedServiceId);
     } catch (err: any) {
       console.error("Error guardando entregables:", err);
       setSubmitError(err.message || "No se pudieron guardar algunos entregables.");
