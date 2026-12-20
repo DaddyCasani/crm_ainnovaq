@@ -57,6 +57,8 @@ spring:
 
 app:
   mail:
+    webhook-url: ${MAIL_WEBHOOK_URL:}
+    webhook-secret: ${MAIL_WEBHOOK_SECRET:}
     proyectos:
       host: ${MAIL_PROYECTOS_HOST:${MAIL_HOST:}}
       port: ${MAIL_PROYECTOS_PORT:${MAIL_PORT:587}}

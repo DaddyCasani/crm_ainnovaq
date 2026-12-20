@@ -35,6 +35,29 @@ const DEMO_CUSTOMERS = [
     legalName: "Consorcio Habitacional Selva Alegre SAC",
   },
   { documentNumber: "20498112233", district: "Cercado", legalName: "Estudio Juridico Valdivia & Asociados" },
+  { documentNumber: "20607711229", district: "Cerro Colorado", legalName: "Grupo Constructor Arequipa Norte SAC" },
+  { documentNumber: "29645120", district: "Cercado", legalName: "Edgar Wilfredo Apaza Chavez" },
+  { documentNumber: "20539182736", district: "Cercado", legalName: "Hoteles & Suites El Sillares SAC" },
+  { documentNumber: "41982345", district: "Yanahuara", legalName: "Carmen Rosa Bellido Fuentes" },
+  { documentNumber: "20608833441", district: "Cercado", legalName: "Corporacion Medica Santa Fe EIRL" },
+  { documentNumber: "45129876", district: "Paucarpata", legalName: "Jorge Luis Huamani Ccanto" },
+  { documentNumber: "20455190823", district: "Cercado", legalName: "Agroindustrial Valle de Majes SAC" },
+  {
+    documentNumber: "71234908",
+    district: "Jose Luis Bustamante y Rivero",
+    legalName: "Lucero Milagros Torres Vilca",
+  },
+  { documentNumber: "29418765", district: "Mariano Melgar", legalName: "Victor Raul Paredes Zegarra" },
+  { documentNumber: "20610293847", district: "Sachaca", legalName: "Desarrolladora Residencial Sachaca SAC" },
+  { documentNumber: "43781290", district: "Yanahuara", legalName: "Patricia Elena Nina Condori" },
+  { documentNumber: "20512903481", district: "Yanahuara", legalName: "Restaurante Tradicion Arequipena EIRL" },
+  {
+    documentNumber: "47890123",
+    district: "Jose Luis Bustamante y Rivero",
+    legalName: "Kevin Alexander Choquehuanca",
+  },
+  { documentNumber: "20603319874", district: "Cerro Colorado", legalName: "Almacenes Logisticos del Sur SAC" },
+  { documentNumber: "40192837", district: "Cercado", legalName: "Rosa Angelica Mamani Quispe" },
 ];
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

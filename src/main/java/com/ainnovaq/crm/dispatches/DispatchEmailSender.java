@@ -9,6 +9,12 @@ import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
@@ -21,6 +27,10 @@ public class DispatchEmailSender {
     private static final String SANEAMIENTO_ADDRESS = "saneamiento@ainnovaq.com";
     private static final String PROYECTOS_ADDRESS   = "proyectos@ainnovaq.com";
 
+    private final String webhookUrl;
+    private final String webhookSecret;
+    private final HttpClient httpClient;
+
     private final String proyectosHost;
     private final int    proyectosPort;
     private final String proyectosUsername;
@@ -32,6 +42,8 @@ public class DispatchEmailSender {
     private final String saneamientoPassword;
 
     public DispatchEmailSender(
+            @Value("${app.mail.webhook-url:}")        String webhookUrl,
+            @Value("${app.mail.webhook-secret:}")     String webhookSecret,
             @Value("${app.mail.proyectos.host:}")     String proyectosHost,
             @Value("${app.mail.proyectos.port:587}")  int    proyectosPort,
             @Value("${app.mail.proyectos.username:}") String proyectosUsername,
@@ -40,10 +52,16 @@ public class DispatchEmailSender {
             @Value("${app.mail.saneamiento.port:587}")  int    saneamientoPort,
             @Value("${app.mail.saneamiento.username:}") String saneamientoUsername,
             @Value("${app.mail.saneamiento.password:}") String saneamientoPassword) {
-        this.proyectosHost      = proyectosHost;
-        this.proyectosPort      = proyectosPort;
-        this.proyectosUsername  = proyectosUsername;
-        this.proyectosPassword  = proyectosPassword;
+        this.webhookUrl          = webhookUrl;
+        this.webhookSecret       = webhookSecret;
+        this.httpClient          = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(10))
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                .build();
+        this.proyectosHost       = proyectosHost;
+        this.proyectosPort       = proyectosPort;
+        this.proyectosUsername   = proyectosUsername;
+        this.proyectosPassword   = proyectosPassword;
         this.saneamientoHost     = saneamientoHost;
         this.saneamientoPort     = saneamientoPort;
         this.saneamientoUsername = saneamientoUsername;
@@ -66,6 +84,13 @@ public class DispatchEmailSender {
         String username = (useSaneamiento && hasSaneamientoCreds) ? saneamientoUsername : proyectosUsername;
         String password = (useSaneamiento && hasSaneamientoCreds) ? saneamientoPassword : proyectosPassword;
         String fromAddr = useSaneamiento ? SANEAMIENTO_ADDRESS  : PROYECTOS_ADDRESS;
+        String htmlBody = buildHtmlTemplate(subject, body);
+
+        if (webhookUrl != null && !webhookUrl.isBlank()) {
+            if (sendViaWebhook(recipientEmail, subject, body, htmlBody, fromAddr)) {
+                return;
+            }
+        }
 
         if (host != null && !host.isBlank() && username != null && !username.isBlank()) {
             try {
@@ -76,7 +101,7 @@ public class DispatchEmailSender {
                 helper.setFrom(fromAddr, "AINNOVAQ S.A.C.");
                 helper.setTo(recipientEmail);
                 helper.setSubject(subject);
-                helper.setText(body, buildHtmlTemplate(subject, body));
+                helper.setText(body, htmlBody);
 
                 sender.send(message);
                 log.info("Correo enviado exitosamente a [{}] desde [{}] con asunto \"{}\"",
@@ -90,6 +115,60 @@ public class DispatchEmailSender {
 
         log.info("[SIMULADO / LOG] Correo para {} | Desde: {} | Asunto: \"{}\" | Cuerpo:\n{}",
                 recipientEmail, fromAddr, subject, body);
+    }
+
+    private boolean sendViaWebhook(String recipientEmail, String subject, String plainBody, String htmlBody, String replyTo) {
+        try {
+            String payload = "{\"secret\":\"" + escapeJson(webhookSecret)
+                    + "\",\"to\":\"" + escapeJson(recipientEmail)
+                    + "\",\"subject\":\"" + escapeJson(subject)
+                    + "\",\"body\":\"" + escapeJson(plainBody)
+                    + "\",\"htmlBody\":\"" + escapeJson(htmlBody)
+                    + "\",\"fromName\":\"AINNOVAQ S.A.C.\""
+                    + ",\"replyTo\":\"" + escapeJson(replyTo) + "\"}";
+
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create(webhookUrl.trim()))
+                    .timeout(Duration.ofSeconds(15))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(payload, StandardCharsets.UTF_8))
+                    .build();
+
+            HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            String respBody = resp.body() != null ? resp.body() : "";
+            if (resp.statusCode() >= 200 && resp.statusCode() < 300 && !respBody.contains("\"ok\":false")) {
+                log.info("Correo enviado via HTTPS webhook a [{}] con asunto \"{}\" (HTTP {})",
+                        recipientEmail, subject, resp.statusCode());
+                return true;
+            }
+            log.error("Webhook de correo respondio HTTP {} para [{}]: {}", resp.statusCode(), recipientEmail, respBody);
+        } catch (Exception e) {
+            log.error("Error al enviar correo via HTTPS webhook a [{}]: {}", recipientEmail, e.getMessage(), e);
+        }
+        return false;
+    }
+
+    private static String escapeJson(String value) {
+        if (value == null) return "";
+        StringBuilder sb = new StringBuilder(value.length() + 16);
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            switch (c) {
+                case '\\' -> sb.append("\\\\");
+                case '"' -> sb.append("\\\"");
+                case '\n' -> sb.append("\\n");
+                case '\r' -> sb.append("\\r");
+                case '\t' -> sb.append("\\t");
+                default -> {
+                    if (c < 0x20) {
+                        sb.append(String.format("\\u%04x", (int) c));
+                    } else {
+                        sb.append(c);
+                    }
+                }
+            }
+        }
+        return sb.toString();
     }
 
     private JavaMailSender buildSender(String host, int port, String username, String password) {
