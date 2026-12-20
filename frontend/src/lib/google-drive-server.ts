@@ -41,8 +41,24 @@ function normalizeServiceAccountCredentials(
   return creds;
 }
 
-function loadCredentials(): ServiceAccountCredentials {
-  const inlineJson = process.env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim();
+async function getRuntimeEnvVar(name: string): Promise<string | undefined> {
+  const fromProcess = process.env[name]?.trim();
+  if (fromProcess) return fromProcess;
+  try {
+    const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+    const ctx = await getCloudflareContext({ async: true });
+    const raw = (ctx?.env as Record<string, unknown> | undefined)?.[name];
+    if (typeof raw === "string" && raw.trim().length > 0) {
+      return raw.trim();
+    }
+  } catch {
+    // Fuera de Cloudflare Workers (next dev / vitest) cae a process.env o archivo local
+  }
+  return undefined;
+}
+
+async function loadCredentials(): Promise<ServiceAccountCredentials> {
+  const inlineJson = await getRuntimeEnvVar("GOOGLE_SERVICE_ACCOUNT_JSON");
   if (inlineJson) {
     try {
       return normalizeServiceAccountCredentials(
@@ -53,7 +69,7 @@ function loadCredentials(): ServiceAccountCredentials {
     }
   }
 
-  const base64Json = process.env.GOOGLE_SERVICE_ACCOUNT_JSON_BASE64?.trim();
+  const base64Json = await getRuntimeEnvVar("GOOGLE_SERVICE_ACCOUNT_JSON_BASE64");
   if (base64Json) {
     try {
       const decoded = Buffer.from(base64Json, "base64").toString("utf-8");
@@ -65,8 +81,9 @@ function loadCredentials(): ServiceAccountCredentials {
     }
   }
 
+  const keyPathEnv = await getRuntimeEnvVar("GOOGLE_SERVICE_ACCOUNT_KEY_PATH");
   const possiblePaths = [
-    process.env.GOOGLE_SERVICE_ACCOUNT_KEY_PATH,
+    keyPathEnv,
     path.join(process.cwd(), "google-service-account.json"),
     path.join(process.cwd(), "..", "google-service-account.json"),
     "/home/Dylan/Documentos/senati_pro/CRM/google-service-account.json",
@@ -105,7 +122,7 @@ export async function getDriveAccessToken(): Promise<string> {
     return cachedToken.token;
   }
 
-  const creds = loadCredentials();
+  const creds = await loadCredentials();
   const header = { alg: "RS256", typ: "JWT" };
   const claim = {
     iss: creds.client_email,
@@ -144,20 +161,24 @@ export async function getDriveAccessToken(): Promise<string> {
   return data.access_token;
 }
 
-const DEFAULT_ROOT_ID =
-  process.env.GOOGLE_DRIVE_ROOT_FOLDER_ID?.trim() ||
-  "1TrBDL3CPlMBL4wFYMexG5VgxX8LQWhm8";
+async function getDriveRootConfig() {
+  const rootId =
+    (await getRuntimeEnvVar("GOOGLE_DRIVE_ROOT_FOLDER_ID")) ||
+    "1TrBDL3CPlMBL4wFYMexG5VgxX8LQWhm8";
+  const rootNameEnv = await getRuntimeEnvVar("GOOGLE_DRIVE_ROOT_FOLDER_NAME");
+  return { rootId, rootNameEnv };
+}
 
 export async function fetchDriveItems(
   folderId?: string | null,
   searchQuery?: string | null
 ): Promise<DriveFolderResponse> {
   const token = await getDriveAccessToken();
-  const targetFolderId = folderId && folderId !== "root" ? folderId : DEFAULT_ROOT_ID;
+  const { rootId: defaultRootId, rootNameEnv } = await getDriveRootConfig();
+  const targetFolderId = folderId && folderId !== "root" ? folderId : defaultRootId;
 
   // 1. Obtener detalles de la carpeta actual
-  let currentName =
-    process.env.GOOGLE_DRIVE_ROOT_FOLDER_NAME?.trim() || "Carpeta Raíz Drive";
+  let currentName = rootNameEnv || "Carpeta Raíz Drive";
   try {
     const metaRes = await fetch(
       `https://www.googleapis.com/drive/v3/files/${targetFolderId}?fields=id,name,parents&supportsAllDrives=true`,
@@ -217,10 +238,10 @@ export async function fetchDriveItems(
   });
 
   const rootBreadcrumbName =
-    process.env.GOOGLE_DRIVE_ROOT_FOLDER_NAME?.trim() ||
-    (targetFolderId === DEFAULT_ROOT_ID
+    rootNameEnv ||
+    (targetFolderId === defaultRootId
       ? currentName
-      : DEFAULT_ROOT_ID === "1TrBDL3CPlMBL4wFYMexG5VgxX8LQWhm8"
+      : defaultRootId === "1TrBDL3CPlMBL4wFYMexG5VgxX8LQWhm8"
       ? "04. OF CERCADO"
       : "Carpeta Raíz CRM");
 
@@ -230,8 +251,8 @@ export async function fetchDriveItems(
       name: currentName,
     },
     breadcrumbs: [
-      { id: DEFAULT_ROOT_ID, name: rootBreadcrumbName },
-      ...(targetFolderId !== DEFAULT_ROOT_ID
+      { id: defaultRootId, name: rootBreadcrumbName },
+      ...(targetFolderId !== defaultRootId
         ? [{ id: targetFolderId, name: currentName }]
         : []),
     ],
@@ -280,7 +301,7 @@ export async function ensureCustomerFolder(
   created: boolean;
 }> {
   const token = await getDriveAccessToken();
-  const rootId = DEFAULT_ROOT_ID;
+  const { rootId } = await getDriveRootConfig();
 
   const targetDistrict = districtName?.trim() ? districtName.trim() : "VARIOS";
   const distNorm = normalizeDistrictName(targetDistrict);
